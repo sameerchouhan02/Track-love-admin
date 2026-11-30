@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { adminApi } from '../../_config/api';
+import brandLogo from '../../assets/brand-logo.png';
 
 const AdminLogin = ({ onLogin, isHindi, setIsHindi }) => {
   const [email, setEmail] = useState('admin@tracklovedones.com');
@@ -91,18 +92,23 @@ const AdminLogin = ({ onLogin, isHindi, setIsHindi }) => {
         {/* Brand Header */}
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <div style={{
-            width: '64px',
-            height: '64px',
+            width: '68px',
+            height: '68px',
             borderRadius: '18px',
-            background: 'var(--primary-gradient)',
-            color: 'white',
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            padding: '8px',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: '18px',
-            boxShadow: '0 10px 24px -4px var(--primary-glow)'
+            boxShadow: '0 10px 24px -4px rgba(15, 23, 42, 0.12)'
           }}>
-            <ShieldCheck size={32} strokeWidth={2.4} />
+            <img
+              src={brandLogo}
+              alt="Track Loved Ones"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
           </div>
           <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: '0 0 6px 0', letterSpacing: '-0.5px' }}>
             {t('Admin Console', 'एडमिन कंसोल')}
