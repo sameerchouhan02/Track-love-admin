@@ -1,15 +1,49 @@
 import React, { useState } from 'react';
-import { ShieldAlert, Radio, Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ShieldAlert, Radio, Send, CheckCircle2, AlertCircle, Users } from 'lucide-react';
 import { apiClient } from '../../_config/api';
+
+const BROADCAST_AUDIENCES = [
+  {
+    value: 'all',
+    labelEn: 'All Users',
+    labelHi: 'सभी उपयोगकर्ता (All Users)',
+    ctaEn: 'Send Firebase Push to All Users',
+    ctaHi: 'सभी उपयोगकर्ताओं को Firebase सूचना भेजें',
+  },
+  {
+    value: 'adults',
+    labelEn: 'Only Adults',
+    labelHi: 'केवल वयस्क (Only Adults)',
+    ctaEn: 'Send Firebase Push to Adults',
+    ctaHi: 'वयस्क उपयोगकर्ताओं को Firebase सूचना भेजें',
+  },
+  {
+    value: 'child',
+    labelEn: 'Only Child',
+    labelHi: 'केवल बच्चे (Only Child)',
+    ctaEn: 'Send Firebase Push to Child Users',
+    ctaHi: 'चाइल्ड उपयोगकर्ताओं को Firebase सूचना भेजें',
+  },
+  {
+    value: 'company',
+    labelEn: 'Only Company',
+    labelHi: 'केवल कंपनी (Only Company)',
+    ctaEn: 'Send Firebase Push to Companies',
+    ctaHi: 'कंपनी उपयोगकर्ताओं को Firebase सूचना भेजें',
+  },
+];
 
 const ChatReports = ({ isHindi }) => {
   const [announcement, setAnnouncement] = useState('');
+  const [targetAudience, setTargetAudience] = useState('all');
   const [broadcasted, setBroadcasted] = useState(false);
   const [successInfo, setSuccessInfo] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const t = (en, hi) => (isHindi ? hi : en);
+  const selectedAudienceMeta =
+    BROADCAST_AUDIENCES.find((item) => item.value === targetAudience) || BROADCAST_AUDIENCES[0];
 
   const handleBroadcast = async (e) => {
     e.preventDefault();
@@ -24,17 +58,19 @@ const ChatReports = ({ isHindi }) => {
         title: '🚨 EMERGENCY SAFETY ALERT',
         message: announcement.trim(),
         severity: 'critical',
+        targetAudience,
       });
 
       if (res.data?.success) {
-        setSuccessInfo(res.data.message || 'Firebase Push notification sent to all users!');
+        setSuccessInfo(res.data.message || 'Firebase Push notification sent successfully!');
         setBroadcasted(true);
         setAnnouncement('');
         setTimeout(() => setBroadcasted(false), 5000);
       }
-    } catch {
+    } catch (err) {
       console.error('Emergency broadcast failed.');
-      setErrorMsg(err.response?.data?.message || err.message || 'Failed to send notification');
+      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to send notification');
+      setTimeout(() => setErrorMsg(''), 4000);
     } finally {
       setIsSending(false);
     }
@@ -138,15 +174,45 @@ const ChatReports = ({ isHindi }) => {
           </div>
 
           <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '20px' }}>
-            {t('Push an instant Firebase popup notification with sound to all Android & iOS users.', 'सभी उपयोगकर्ताओं को ध्वनि के साथ तुरंत सूचना भेजें।')}
+            {t(
+              'Push an instant Firebase popup notification with sound to all users or a selected user group.',
+              'सभी उपयोगकर्ताओं या चुने हुए ग्रुप (Adults, Child, Company) को तुरंत सूचना भेजें।'
+            )}
           </p>
 
           <form onSubmit={handleBroadcast}>
+            <div className="form-group" style={{ marginBottom: '14px' }}>
+              <label
+                htmlFor="broadcast-audience"
+                className="form-label"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Users size={15} color="#0284c7" />
+                <span>{t('Target Audience (Filter)', 'लक्षित उपयोगकर्ता (फ़िल्टर)')}</span>
+              </label>
+              <select
+                id="broadcast-audience"
+                className="form-control"
+                value={targetAudience}
+                onChange={(e) => setTargetAudience(e.target.value)}
+                disabled={isSending}
+              >
+                {BROADCAST_AUDIENCES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {t(item.labelEn, item.labelHi)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="form-group">
               <label className="form-label">{t('Emergency Announcement Message', 'आपातकालीन संदेश')}</label>
               <textarea 
                 className="form-control"
-                placeholder={t('Type emergency message to push to all users phone screens...', 'सभी उपयोगकर्ताओं के फोन स्क्रीन पर भेजने के लिए संदेश लिखें...')}
+                placeholder={t(
+                  `Type emergency message for ${selectedAudienceMeta.labelEn.toLowerCase()}...`,
+                  `${selectedAudienceMeta.labelHi} के लिए संदेश लिखें...`
+                )}
                 value={announcement}
                 onChange={(e) => setAnnouncement(e.target.value)}
                 required
@@ -164,7 +230,7 @@ const ChatReports = ({ isHindi }) => {
               ) : (
                 <>
                   <Send size={16} />
-                  {t('Send Firebase Push to All Users', 'सभी को Firebase सूचना भेजें')}
+                  {t(selectedAudienceMeta.ctaEn, selectedAudienceMeta.ctaHi)}
                 </>
               )}
             </button>

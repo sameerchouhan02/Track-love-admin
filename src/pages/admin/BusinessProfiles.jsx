@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Search, 
   Download, 
@@ -12,9 +12,53 @@ import {
   Globe, 
   Check, 
   AlertTriangle, 
-  ExternalLink 
+  ExternalLink,
+  Calendar,
+  CreditCard
 } from 'lucide-react';
 import { apiClient } from '../../_config/api';
+import {
+  formatLocalDateInput,
+  getOffsetDateInput,
+  buildDateFilterParams
+} from '../../utils/dateFilter';
+
+const getResolvedPayment = (biz) => {
+  if (biz?.paymentDetails) return biz.paymentDetails;
+  const direct = biz?.profilePayment || {};
+  const owner = biz?.ownerId || {};
+  const sub = owner?.subscription || {};
+  const hasDirect = Boolean(
+    direct.paymentId ||
+      direct.orderId ||
+      (direct.status && direct.status !== 'not_required')
+  );
+  const status = hasDirect
+    ? (direct.status || 'paid')
+    : (owner.isCompanyPaymentCompleted ? 'paid' : (owner.isPaymentPending || sub.orderId ? 'pending' : 'unpaid'));
+  const paymentId = direct.paymentId || sub.paymentId || '';
+  const orderId = direct.orderId || sub.orderId || '';
+
+  return {
+    status,
+    transactionId: paymentId || orderId || '',
+    paymentId,
+    orderId,
+    planName: sub.planName || '',
+    paidAt: direct.paidAt || sub.paidAt || null,
+    failureReason: direct.failureReason || ''
+  };
+};
+
+const PAYMENT_STATUS_META = {
+  paid: { badgeClass: 'success', labelEn: 'Paid', labelHi: 'भुगतान पूर्ण' },
+  pending: { badgeClass: 'warning', labelEn: 'Pending', labelHi: 'लंबित' },
+  failed: { badgeClass: 'danger', labelEn: 'Failed', labelHi: 'विफल' },
+  cancelled: { badgeClass: 'danger', labelEn: 'Cancelled', labelHi: 'रद्द' },
+  refunded: { badgeClass: 'warning', labelEn: 'Refunded', labelHi: 'रिफंडेड' },
+  unpaid: { badgeClass: 'danger', labelEn: 'Unpaid', labelHi: 'अभुगतान' },
+  not_required: { badgeClass: 'danger', labelEn: 'Unpaid', labelHi: 'अभुगतान' }
+};
 
 const BusinessProfiles = ({ isHindi }) => {
   const [businessProfiles, setBusinessProfiles] = useState([]);
@@ -22,6 +66,10 @@ const BusinessProfiles = ({ isHindi }) => {
   const [loadingBusiness, setLoadingBusiness] = useState(false);
   const [businessStatusFilter, setBusinessStatusFilter] = useState('All'); // 'All', 'pending', 'approved', 'rejected'
   const [businessSearchTerm, setBusinessSearchTerm] = useState('');
+  const [dateFilterType, setDateFilterType] = useState('all'); // 'all', 'date', 'week', 'month', 'custom'
+  const [selectedDate, setSelectedDate] = useState(() => formatLocalDateInput());
+  const [customStartDate, setCustomStartDate] = useState(() => getOffsetDateInput(-6));
+  const [customEndDate, setCustomEndDate] = useState(() => formatLocalDateInput());
   
   // Modals state
   const [selectedBusiness, setSelectedBusiness] = useState(null);
@@ -38,13 +86,31 @@ const BusinessProfiles = ({ isHindi }) => {
     setTimeout(() => setToastMessage(''), 3500);
   };
 
+  const dateRangeResult = buildDateFilterParams({
+    dateFilterType,
+    selectedDate,
+    customStartDate,
+    customEndDate
+  });
+  const isCustomRangeInvalid = dateFilterType === 'custom' && dateRangeResult.error === 'invalid_range';
+
   // 1️⃣ Fetch Business Profiles API (/api/v1/admin/business-profiles)
-  const fetchBusinessProfiles = async (status = businessStatusFilter) => {
+  const fetchBusinessProfiles = useCallback(async () => {
+    const activeDateRange = buildDateFilterParams({
+      dateFilterType,
+      selectedDate,
+      customStartDate,
+      customEndDate
+    });
+    if (!activeDateRange.isValid) {
+      return;
+    }
+
     try {
       setLoadingBusiness(true);
-      const params = {};
-      if (status && status !== 'All') {
-        params.status = status.toLowerCase();
+      const params = { ...activeDateRange.params };
+      if (businessStatusFilter && businessStatusFilter !== 'All') {
+        params.status = businessStatusFilter.toLowerCase();
       }
 
       const res = await apiClient.get('/admin/business-profiles', { params });
@@ -56,15 +122,15 @@ const BusinessProfiles = ({ isHindi }) => {
       }
     } catch {
       console.error('Business profile request failed.');
-      showToast(t('Failed to load business profiles', 'व्यापार प्रोफ़ाइल लोड करने में विफल'));
+      showToast(isHindi ? 'व्यापार प्रोफ़ाइल लोड करने में विफल' : 'Failed to load business profiles');
     } finally {
       setLoadingBusiness(false);
     }
-  };
+  }, [businessStatusFilter, dateFilterType, selectedDate, customStartDate, customEndDate, isHindi]);
 
   useEffect(() => {
-    fetchBusinessProfiles(businessStatusFilter);
-  }, [businessStatusFilter]);
+    fetchBusinessProfiles();
+  }, [fetchBusinessProfiles]);
 
   // Handle Approve / Reject Status Update for Business Profile
   const handleUpdateStatus = async (profileId, newStatus, reason = '') => {
@@ -89,11 +155,11 @@ const BusinessProfiles = ({ isHindi }) => {
         if (selectedBusiness?._id === profileId) {
           setSelectedBusiness(prev => ({ ...prev, status: newStatus, rejectionReason: reason }));
         }
-        fetchBusinessProfiles(businessStatusFilter);
+        fetchBusinessProfiles();
       }
-    } catch {
+    } catch (err) {
       console.error('Business profile status update failed.');
-      showToast(err.response?.data?.message || err.message);
+      showToast(err?.response?.data?.message || err?.message || 'Failed to update business profile status.');
     } finally {
       setActionLoadingId(null);
     }
@@ -102,16 +168,28 @@ const BusinessProfiles = ({ isHindi }) => {
   // Filter Search for Business Profiles
   const filteredBusiness = businessProfiles.filter(b => {
     const term = businessSearchTerm.toLowerCase();
+    const payment = getResolvedPayment(b);
     const matchesSearch = 
       (b.registeredCompanyName && b.registeredCompanyName.toLowerCase().includes(term)) ||
       (b.gstNumber && b.gstNumber.toLowerCase().includes(term)) ||
       (b.companyPanNumber && b.companyPanNumber.toLowerCase().includes(term)) ||
+      (payment.transactionId && payment.transactionId.toLowerCase().includes(term)) ||
+      (payment.orderId && payment.orderId.toLowerCase().includes(term)) ||
       (b.ownerId?.name && b.ownerId.name.toLowerCase().includes(term)) ||
       (b.ownerId?.email && b.ownerId.email.toLowerCase().includes(term)) ||
       (b.ownerId?.phone && b.ownerId.phone.includes(term)) ||
       (b.companyType && b.companyType.toLowerCase().includes(term));
     return matchesSearch;
   });
+
+  const selectedPayment = selectedBusiness ? getResolvedPayment(selectedBusiness) : null;
+  const selectedPaymentMeta = selectedPayment
+    ? (PAYMENT_STATUS_META[selectedPayment.status] || PAYMENT_STATUS_META.unpaid)
+    : null;
+  const approvePayment = approveConfirmProfile ? getResolvedPayment(approveConfirmProfile) : null;
+  const approvePaymentMeta = approvePayment
+    ? (PAYMENT_STATUS_META[approvePayment.status] || PAYMENT_STATUS_META.unpaid)
+    : null;
 
   return (
     <div className="content">
@@ -159,63 +237,164 @@ const BusinessProfiles = ({ isHindi }) => {
         </button>
       </div>
 
-      {/* Filter Bar with Status Pills & Search */}
-      <div className="card" style={{ padding: '16px 20px', marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-        {/* Search Input */}
-        <div style={{ flex: 1, minWidth: '240px', display: 'flex', alignItems: 'center', background: '#f8fafc', borderRadius: '12px', padding: '10px 16px', border: '1px solid var(--border)' }}>
-          <Search size={18} color="var(--text-muted)" style={{ marginRight: '10px' }} />
-          <input 
-            type="text" 
-            placeholder={t('Search by Company, GST, PAN, Owner, Email...', 'कंपनी, GST, PAN, या मालिक से खोजें...')}
-            value={businessSearchTerm}
-            onChange={(e) => setBusinessSearchTerm(e.target.value)}
-            style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', fontSize: '14px', fontFamily: 'inherit' }}
-          />
+      {/* Filter Bar with Search, Status Pills & Date/Week/Month/Custom */}
+      <div className="card" style={{ padding: '16px 20px', marginBottom: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* Search Input */}
+          <div style={{ flex: 1, minWidth: '240px', display: 'flex', alignItems: 'center', background: '#f8fafc', borderRadius: '12px', padding: '10px 16px', border: '1px solid var(--border)' }}>
+            <Search size={18} color="var(--text-muted)" style={{ marginRight: '10px' }} />
+            <input 
+              type="text" 
+              placeholder={t('Search by Company, GST, PAN, Txn ID, Owner...', 'कंपनी, GST, PAN, Txn ID या मालिक से खोजें...')}
+              value={businessSearchTerm}
+              onChange={(e) => setBusinessSearchTerm(e.target.value)}
+              style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', fontSize: '14px', fontFamily: 'inherit' }}
+            />
+          </div>
+
+          {/* Status Filter Buttons */}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {[
+              { key: 'All', labelEn: 'All', labelHi: 'सभी', count: businessCounts.total },
+              { key: 'pending', labelEn: 'Pending', labelHi: 'लंबित', count: businessCounts.pending, color: '#f59e0b' },
+              { key: 'approved', labelEn: 'Approved', labelHi: 'स्वीकृत', count: businessCounts.approved, color: '#10b981' },
+              { key: 'rejected', labelEn: 'Rejected', labelHi: 'अस्वीकृत', count: businessCounts.rejected, color: '#ef4444' }
+            ].map(s => {
+              const isActive = businessStatusFilter.toLowerCase() === s.key.toLowerCase();
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => setBusinessStatusFilter(s.key)}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    border: isActive ? '1px solid transparent' : '1px solid var(--border)',
+                    background: isActive ? '#0f172a' : '#ffffff',
+                    color: isActive ? '#ffffff' : 'var(--text-main)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <span>{t(s.labelEn, s.labelHi)}</span>
+                  {s.count !== undefined && (
+                    <span style={{
+                      background: isActive ? 'rgba(255,255,255,0.2)' : '#f1f5f9',
+                      color: isActive ? '#ffffff' : (s.color || '#64748b'),
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      padding: '1px 6px',
+                      borderRadius: '6px'
+                    }}>
+                      {s.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Status Filter Buttons */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {[
-            { key: 'All', labelEn: 'All', labelHi: 'सभी', count: businessCounts.total },
-            { key: 'pending', labelEn: 'Pending', labelHi: 'लंबित', count: businessCounts.pending, color: '#f59e0b' },
-            { key: 'approved', labelEn: 'Approved', labelHi: 'स्वीकृत', count: businessCounts.approved, color: '#10b981' },
-            { key: 'rejected', labelEn: 'Rejected', labelHi: 'अस्वीकृत', count: businessCounts.rejected, color: '#ef4444' }
-          ].map(s => {
-            const isActive = businessStatusFilter.toLowerCase() === s.key.toLowerCase();
-            return (
-              <button
-                key={s.key}
-                onClick={() => setBusinessStatusFilter(s.key)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  border: isActive ? '1px solid transparent' : '1px solid var(--border)',
-                  background: isActive ? '#0f172a' : '#ffffff',
-                  color: isActive ? '#ffffff' : 'var(--text-main)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <span>{t(s.labelEn, s.labelHi)}</span>
-                {s.count !== undefined && (
-                  <span style={{
-                    background: isActive ? 'rgba(255,255,255,0.2)' : '#f1f5f9',
-                    color: isActive ? '#ffffff' : (s.color || '#64748b'),
-                    fontSize: '11px',
-                    fontWeight: '700',
-                    padding: '1px 6px',
-                    borderRadius: '6px'
-                  }}>
-                    {s.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {/* Date / Week / Month / Custom Filter Bar */}
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' }}>
+            <Calendar size={15} />
+            <span>{t('Date Filter:', 'तिथि फ़िल्टर:')}</span>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {[
+              { key: 'all', labelEn: 'All Time', labelHi: 'सभी समय' },
+              { key: 'date', labelEn: 'Date', labelHi: 'तिथि' },
+              { key: 'week', labelEn: 'Week', labelHi: 'सप्ताह' },
+              { key: 'month', labelEn: 'Month', labelHi: 'महीना' },
+              { key: 'custom', labelEn: 'Custom', labelHi: 'कस्टम' }
+            ].map((option) => {
+              const isActive = dateFilterType === option.key;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => setDateFilterType(option.key)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    border: isActive ? '1px solid transparent' : '1px solid var(--border)',
+                    background: isActive ? '#0284c7' : '#f8fafc',
+                    color: isActive ? '#ffffff' : 'var(--text-main)'
+                  }}
+                >
+                  {t(option.labelEn, option.labelHi)}
+                </button>
+              );
+            })}
+          </div>
+
+          {dateFilterType === 'date' && (
+            <input
+              type="date"
+              className="form-control"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              style={{ width: 'auto', padding: '6px 10px', fontSize: '13px' }}
+            />
+          )}
+
+          {dateFilterType === 'custom' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', fontWeight: '600' }}>
+                {t('From:', 'से:')}
+              </span>
+              <input
+                type="date"
+                className="form-control"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                style={{ width: 'auto', padding: '6px 10px', fontSize: '13px' }}
+              />
+              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', fontWeight: '600' }}>
+                {t('To:', 'तक:')}
+              </span>
+              <input
+                type="date"
+                className="form-control"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                style={{ width: 'auto', padding: '6px 10px', fontSize: '13px' }}
+              />
+              {isCustomRangeInvalid && (
+                <span style={{ fontSize: '12px', color: '#ef4444', fontWeight: '600' }}>
+                  {t('Start date must be before end date.', 'प्रारंभ तिथि अंतिम तिथि से पहले होनी चाहिए।')}
+                </span>
+              )}
+            </div>
+          )}
+
+          {dateFilterType !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setDateFilterType('all')}
+              style={{
+                padding: '6px 10px',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                border: '1px solid var(--border)',
+                background: '#ffffff',
+                color: 'var(--text-muted)'
+              }}
+            >
+              {t('Clear', 'रीसेट')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -227,6 +406,7 @@ const BusinessProfiles = ({ isHindi }) => {
               <th>{t('Company Name & Type', 'कंपनी का नाम एवं प्रकार')}</th>
               <th>{t('Owner Details', 'मालिक का विवरण')}</th>
               <th>{t('GST / PAN Number', 'GST / PAN नंबर')}</th>
+              <th>{t('Payment & Txn ID', 'भुगतान और Txn ID')}</th>
               <th>{t('Status', 'स्थिति')}</th>
               <th style={{ textAlign: 'right' }}>{t('Actions', 'कार्रवाइयां')}</th>
             </tr>
@@ -234,13 +414,20 @@ const BusinessProfiles = ({ isHindi }) => {
           <tbody>
             {loadingBusiness ? (
               <tr>
-                <td colSpan="5" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
                   <Building2 size={24} style={{ animation: 'spin 1s linear infinite', marginBottom: '8px' }} />
                   <div>{t('Loading business profiles...', 'व्यापार प्रोफ़ाइल लोड हो रही हैं...')}</div>
                 </td>
               </tr>
             ) : filteredBusiness.length > 0 ? (
-              filteredBusiness.map((biz) => (
+              filteredBusiness.map((biz) => {
+                const payment = getResolvedPayment(biz);
+                const paymentMeta = PAYMENT_STATUS_META[payment.status] || PAYMENT_STATUS_META.unpaid;
+                const submittedDate = biz.createdAt
+                  ? new Date(biz.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+                  : null;
+
+                return (
                 <tr key={biz._id}>
                   {/* Company Info */}
                   <td>
@@ -263,10 +450,15 @@ const BusinessProfiles = ({ isHindi }) => {
                         <div style={{ fontWeight: '700', fontSize: '14.5px', color: 'var(--text-main)' }}>
                           {biz.registeredCompanyName}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '3px' }}>
                           <span style={{ fontSize: '12px', background: '#f1f5f9', color: '#475569', padding: '2px 6px', borderRadius: '4px', fontWeight: '500' }}>
                             {biz.companyType}
                           </span>
+                          {submittedDate && (
+                            <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                              {submittedDate}
+                            </span>
+                          )}
                           {biz.officialWebsite && (
                             <a 
                               href={biz.officialWebsite} 
@@ -304,6 +496,29 @@ const BusinessProfiles = ({ isHindi }) => {
                     </div>
                     <div style={{ fontSize: '12.5px', fontFamily: 'monospace', color: 'var(--text-muted)', marginTop: '2px' }}>
                       PAN: {biz.companyPanNumber}
+                    </div>
+                  </td>
+
+                  {/* Payment Transaction ID & Status */}
+                  <td>
+                    <span className={`badge ${paymentMeta.badgeClass}`}>
+                      <span className="badge-dot"></span>
+                      {t(paymentMeta.labelEn, paymentMeta.labelHi)}
+                    </span>
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        fontFamily: 'monospace',
+                        color: 'var(--text-muted)',
+                        marginTop: '4px',
+                        maxWidth: '185px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}
+                      title={payment.transactionId || t('No Transaction ID', 'कोई Txn ID नहीं')}
+                    >
+                      Txn: {payment.transactionId || t('N/A', 'उपलब्ध नहीं')}
                     </div>
                   </td>
 
@@ -370,10 +585,11 @@ const BusinessProfiles = ({ isHindi }) => {
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             ) : (
               <tr>
-                <td colSpan="5" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
                   <Building2 size={36} color="#cbd5e1" style={{ marginBottom: '12px' }} />
                   <div style={{ fontWeight: '600', fontSize: '15px', color: 'var(--text-main)' }}>
                     {t('No business profiles found.', 'कोई व्यापार प्रोफ़ाइल नहीं मिली।')}
@@ -529,6 +745,48 @@ const BusinessProfiles = ({ isHindi }) => {
                   )}
                 </div>
 
+                {/* Payment Transaction & Status */}
+                <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                      <CreditCard size={13} />
+                      <span>{t('Payment Details', 'भुगतान विवरण')}</span>
+                    </div>
+                    <span className={`badge ${selectedPaymentMeta.badgeClass}`}>
+                      <span className="badge-dot"></span>
+                      {t(selectedPaymentMeta.labelEn, selectedPaymentMeta.labelHi)}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '13px' }}>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600' }}>
+                        {t('Transaction ID', 'लेन-देन आईडी')}
+                      </div>
+                      <div style={{ fontFamily: 'monospace', fontWeight: '700', color: '#0f172a', marginTop: '2px', wordBreak: 'break-all' }}>
+                        {selectedPayment.transactionId || t('N/A', 'उपलब्ध नहीं')}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600' }}>
+                        {t('Order ID', 'ऑर्डर आईडी')}
+                      </div>
+                      <div style={{ fontFamily: 'monospace', fontWeight: '600', color: '#334155', marginTop: '2px', wordBreak: 'break-all' }}>
+                        {selectedPayment.orderId || t('N/A', 'उपलब्ध नहीं')}
+                      </div>
+                    </div>
+                  </div>
+                  {selectedPayment.paidAt && (
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
+                      {t('Paid On:', 'भुगतान तिथि:')} {new Date(selectedPayment.paidAt).toLocaleString('en-IN')}
+                    </div>
+                  )}
+                  {selectedPayment.failureReason && (
+                    <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px' }}>
+                      {selectedPayment.failureReason}
+                    </div>
+                  )}
+                </div>
+
                 {/* Rejection Reason if any */}
                 {selectedBusiness.rejectionReason && (
                   <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#fef2f2', border: '1px solid #fecaca' }}>
@@ -652,6 +910,18 @@ const BusinessProfiles = ({ isHindi }) => {
               </div>
               <div style={{ fontSize: '12.5px', color: '#475569' }}>
                 {t('Owner:', 'मालिक:')} <b>{approveConfirmProfile.ownerId?.name || 'N/A'}</b> {approveConfirmProfile.ownerId?.email ? `(${approveConfirmProfile.ownerId.email})` : ''}
+              </div>
+              <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span>{t('Payment:', 'भुगतान:')}</span>
+                <span className={`badge ${approvePaymentMeta.badgeClass}`}>
+                  <span className="badge-dot"></span>
+                  {t(approvePaymentMeta.labelEn, approvePaymentMeta.labelHi)}
+                </span>
+                {approvePayment?.transactionId && (
+                  <span style={{ fontFamily: 'monospace', color: '#0f172a', fontWeight: '600' }}>
+                    ({approvePayment.transactionId})
+                  </span>
+                )}
               </div>
             </div>
 
