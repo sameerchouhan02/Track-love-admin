@@ -102,6 +102,7 @@ export const adminApi = {
 
   getGrievances: () => apiClient.get("/admin/grievances"),
   updateGrievanceStatus: (id, data) => apiClient.patch(`/admin/grievance/${id}/status`, data),
+  getSubscriptionsAnalytics: (params = {}) => apiClient.get("/admin/subscriptions", { params }),
 };
 
 
