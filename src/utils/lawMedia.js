@@ -12,31 +12,45 @@ export const DEFAULT_STATES_LIST = [
 ];
 
 export const DEFAULT_SECTIONS_CONFIG = {
-  'Section A: Constitutional & Civil Rights': [
+  '1: Constitutional & Civil Rights': [
     'The Constitution of India, 1950 (Fundamental Rights & Duties)',
     'Digital Personal Data Protection (DPDP) Act, 2023 (Data Sovereignty)'
   ],
-  'Section B: National Criminal & Security Codes': [
+  '2: National Criminal & Security Codes': [
     'Bharatiya Nyaya Sanhita (BNS), 2023 / Indian Penal Code',
     'Information Technology (IT) Act, 2000 (Cyber Crimes & System Protections)'
   ],
-  'Section C: Commerce, Labor, & Facilitation Codes': [
+  '3: Commerce, Labor, & Facilitation Codes': [
     'The Indian Contract Act, 1872 (Agreements & Safe-Harbor Transactions)',
     'Code on Wages & Industrial Relations (Intermediary Non-Employment Protections)'
   ]
 };
 
-export const DEFAULT_SECTION = 'Section A: Constitutional & Civil Rights';
+export const DEFAULT_SECTION = '1: Constitutional & Civil Rights';
+
+export const DEFAULT_ACTS_LIST = [
+  'Digital Personal Data Protection (DPDP) Act, 2023',
+  'The Constitution of India, 1950',
+  'Bharatiya Nyaya Sanhita (BNS), 2023',
+  'Information Technology (IT) Act, 2000',
+  'POCSO Act, 2012',
+  'The Indian Contract Act, 1872',
+  'Code on Wages & Industrial Relations'
+];
 
 const CUSTOM_SECTIONS_STORAGE_KEY = 'tlo_law_custom_sections_v1';
 const CUSTOM_STATES_STORAGE_KEY = 'tlo_law_custom_states_v1';
+const CUSTOM_ACTS_STORAGE_KEY = 'tlo_law_custom_acts_v1';
 
 export const loadStoredCustomSections = () => {
   try {
     const raw = localStorage.getItem(CUSTOM_SECTIONS_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([key]) => !/^Section [ABC]\b/i.test(key))
+    );
   } catch {
     return {};
   }
@@ -50,9 +64,9 @@ export const saveStoredCustomSections = (sectionsMap) => {
   }
 };
 
-export const loadStoredCustomStates = () => {
+const loadStoredList = (storageKey) => {
   try {
-    const raw = localStorage.getItem(CUSTOM_STATES_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -61,12 +75,33 @@ export const loadStoredCustomStates = () => {
   }
 };
 
-export const saveStoredCustomStates = (statesList) => {
+const saveStoredList = (storageKey, list) => {
   try {
-    localStorage.setItem(CUSTOM_STATES_STORAGE_KEY, JSON.stringify(statesList));
+    localStorage.setItem(storageKey, JSON.stringify(list));
   } catch {
     // Ignore storage quota issues
   }
+};
+
+export const loadStoredCustomStates = () => loadStoredList(CUSTOM_STATES_STORAGE_KEY);
+export const saveStoredCustomStates = (statesList) => saveStoredList(CUSTOM_STATES_STORAGE_KEY, statesList);
+export const loadStoredCustomActs = () => loadStoredList(CUSTOM_ACTS_STORAGE_KEY);
+export const saveStoredCustomActs = (actsList) => saveStoredList(CUSTOM_ACTS_STORAGE_KEY, actsList);
+
+export const mergeActsList = (...sources) => {
+  const merged = [];
+  const addAct = (val) => {
+    const clean = String(val || '').trim();
+    if (clean && !merged.includes(clean)) merged.push(clean);
+  };
+  for (const source of sources) {
+    if (!Array.isArray(source)) continue;
+    for (const entry of source) {
+      if (typeof entry === 'string') addAct(entry);
+      else if (entry && typeof entry === 'object') addAct(entry.act);
+    }
+  }
+  return merged;
 };
 
 export const mergeSectionsConfig = (...mapsAndLists) => {
