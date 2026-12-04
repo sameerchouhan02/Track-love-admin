@@ -23,6 +23,9 @@ import {
   buildDateFilterParams
 } from '../../utils/dateFilter';
 
+const isGstVerified = (biz) => Boolean(biz?.isGstVerified || biz?.isGstNumberVerified);
+const isPanVerified = (biz) => Boolean(biz?.isPanVerified || biz?.isPanNumberVerified);
+
 const getResolvedPayment = (biz) => {
   if (biz?.paymentDetails) return biz.paymentDetails;
   const direct = biz?.profilePayment || {};
@@ -491,11 +494,43 @@ const BusinessProfiles = ({ isHindi }) => {
 
                   {/* Tax IDs */}
                   <td>
-                    <div style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '600', color: '#1e293b' }}>
-                      GST: {biz.gstNumber}
+                    <div style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '600', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>GST: {biz.gstNumber}</span>
+                      {isGstVerified(biz) && (
+                        <span
+                          title={t('GST Verified', 'GST सत्यापित')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            color: '#16a34a',
+                            fontFamily: 'inherit',
+                            fontSize: '11.5px',
+                            fontWeight: '700'
+                          }}
+                        >
+                          <CheckCircle2 size={15} color="#16a34a" />
+                        </span>
+                      )}
                     </div>
-                    <div style={{ fontSize: '12.5px', fontFamily: 'monospace', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      PAN: {biz.companyPanNumber}
+                    <div style={{ fontSize: '12.5px', fontFamily: 'monospace', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>PAN: {biz.companyPanNumber}</span>
+                      {isPanVerified(biz) && (
+                        <span
+                          title={t('PAN Verified', 'PAN सत्यापित')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            color: '#16a34a',
+                            fontFamily: 'inherit',
+                            fontSize: '11.5px',
+                            fontWeight: '700'
+                          }}
+                        >
+                          <CheckCircle2 size={14} color="#16a34a" />
+                        </span>
+                      )}
                     </div>
                   </td>
 
@@ -698,15 +733,37 @@ const BusinessProfiles = ({ isHindi }) => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 {/* GST & PAN Box */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>GST Number</div>
-                    <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '2px', color: '#0f172a' }}>
+                  <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: isGstVerified(selectedBusiness) ? '1px solid #86efac' : '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>GST Number</div>
+                      {isGstVerified(selectedBusiness) ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 7px', borderRadius: '999px', background: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '700' }}>
+                          <CheckCircle2 size={12} /> {t('Verified', 'सत्यापित')}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
+                          {t('Not Verified', 'असत्यापित')}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '4px', color: '#0f172a' }}>
                       {selectedBusiness.gstNumber}
                     </div>
                   </div>
-                  <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>Company PAN</div>
-                    <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '2px', color: '#0f172a' }}>
+                  <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: isPanVerified(selectedBusiness) ? '1px solid #86efac' : '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>Company PAN</div>
+                      {isPanVerified(selectedBusiness) ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 7px', borderRadius: '999px', background: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '700' }}>
+                          <CheckCircle2 size={12} /> {t('Verified', 'सत्यापित')}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
+                          {t('Not Verified', 'असत्यापित')}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '4px', color: '#0f172a' }}>
                       {selectedBusiness.companyPanNumber}
                     </div>
                   </div>
