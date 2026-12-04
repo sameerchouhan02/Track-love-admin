@@ -533,6 +533,11 @@ const BusinessProfiles = ({ isHindi }) => {
                         </span>
                       )}
                     </div>
+                    {biz.cinNumber && (
+                      <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#475569', marginTop: '2px' }}>
+                        CIN/CPIN: {biz.cinNumber}
+                      </div>
+                    )}
                   </td>
 
                   {/* Payment Transaction ID & Status */}
@@ -785,6 +790,18 @@ const BusinessProfiles = ({ isHindi }) => {
                     </div>
                   </div>
                 </div>
+
+                {/* CIN / CPIN Number */}
+                {selectedBusiness.cinNumber && (
+                  <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                      {t('CIN / CPIN Number', 'CIN / CPIN नंबर')}
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '4px', color: '#0f172a' }}>
+                      {selectedBusiness.cinNumber}
+                    </div>
+                  </div>
+                )}
 
                 {/* Corporate Address */}
                 <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
