@@ -3,8 +3,8 @@ import axios from "axios";
 import { handleResponse } from "./authService";
 
 // const BACKEND_URL = "https://loveable-backend-5qi0.onrender.com/api/v1";
-//const BACKEND_URL = "http://localhost:3002/api/v1";
-const BACKEND_URL = "https://api.tracklovedones.com/api/v1";
+const BACKEND_URL = "http://localhost:3002/api/v1";
+//const BACKEND_URL = "https://api.tracklovedones.com/api/v1";
 /**
  * Configured Axios Instance
  */
@@ -80,12 +80,17 @@ export const adminApi = {
     apiClient.patch(`/admin/user/${userId}/toggle-block`),
 
   // 3. Law & Legal Content
+  publishLawContent: (formData) =>
+    apiClient.post("/admin/law", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
   addLegalVideo: (data) => apiClient.post("/admin/law/video", data),
   uploadLegalPdf: (formData) =>
     apiClient.post("/admin/law/pdf", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     }),
   getLawContent: (params = {}) => apiClient.get("/law-content", { params }),
+  deleteLawContent: (id) => apiClient.delete(`/admin/law/${id}`),
 
   // 👇 Ye lines add karni hain:
   // 4. Admin Profile Management
@@ -99,6 +104,10 @@ export const adminApi = {
   // 5. Job & Business Opportunity Fraud Reports
   getOpportunityReports: (params = {}) => apiClient.get("/admin/opportunity-reports", { params }),
   deleteReportedPost: (postType, id) => apiClient.delete(`/admin/posts/${postType}/${id}`),
+
+  // 6. Business Opportunities Approval
+  getBusinessOpportunities: (params = {}) => apiClient.get("/admin/business-opportunities", { params }),
+  updateBusinessOpportunityStatus: (id, data) => apiClient.patch(`/admin/business-opportunities/${id}/status`, data),
 
   getGrievances: () => apiClient.get("/admin/grievances"),
   updateGrievanceStatus: (id, data) => apiClient.patch(`/admin/grievance/${id}/status`, data),

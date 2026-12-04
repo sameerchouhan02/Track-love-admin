@@ -10,7 +10,9 @@ import {
   X,
   Eye,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Trash2,
+  ChevronDown
 } from 'lucide-react';
 import { adminApi } from '../../_config/api';
 import {
@@ -388,6 +390,8 @@ const LawContent = ({ isHindi }) => {
   const [viewerItem, setViewerItem] = useState(null);
   const [streamStatus, setStreamStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [useDocsFallback, setUseDocsFallback] = useState(false);
+  const [deletingKey, setDeletingKey] = useState(null);
+  const [openMenuKey, setOpenMenuKey] = useState(null);
 
   const t = (en, hi) => (isHindi ? hi : en);
 
@@ -499,6 +503,35 @@ const LawContent = ({ isHindi }) => {
     setUseDocsFallback(false);
   };
 
+  const handleDeleteGroup = async (group) => {
+    const itemsToDelete = [group.pdfItem, group.videoItem].filter(Boolean);
+    if (!itemsToDelete.length) return;
+
+    const confirmed = window.confirm(
+      t(
+        `Delete "${group.title}"? This will remove the selected ${itemsToDelete.map((i) => i.type.toUpperCase()).join(' & ')} resource(s).`,
+        `क्या आप "${group.title}" को हटाना चाहते हैं?`
+      )
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingKey(group.key);
+      const uniqueIds = Array.from(new Set(itemsToDelete.map((item) => item._id)));
+      await Promise.all(uniqueIds.map((id) => adminApi.deleteLawContent(id)));
+      const deletedIds = new Set(uniqueIds);
+      setLawList((prev) => prev.filter((item) => !deletedIds.has(item._id)));
+      if (viewerItem && deletedIds.has(viewerItem._id)) {
+        setViewerItem(null);
+      }
+      showToast(t('Legal resource deleted successfully!', 'कानूनी संसाधन सफलतापूर्वक हटाया गया!'));
+    } catch (err) {
+      alert(err?.response?.data?.message || t('Failed to delete legal resource.', 'कानूनी संसाधन हटाने में विफल।'));
+    } finally {
+      setDeletingKey(null);
+    }
+  };
+
   // Unified Publish Handler (Video, Case Study PDF, or Both)
   const handlePublishContent = async (e) => {
     e.preventDefault();
@@ -527,39 +560,27 @@ const LawContent = ({ isHindi }) => {
 
     try {
       setLoading(true);
-      const publishedLabels = [];
+      const formData = new FormData();
+      formData.append('title', contentTitle.trim());
+      formData.append('section', chosenSection);
+      formData.append('lawModule', chosenModule);
+      formData.append('act', chosenAct);
+      formData.append('category', chosenSection); // backward compatibility
+      formData.append('state', chosenState);
 
+      const publishedLabels = [];
       if (includeVideo) {
-        const videoRes = await adminApi.addLegalVideo({
-          title: contentTitle.trim(),
-          url: videoUrl.trim(),
-          section: chosenSection,
-          lawModule: chosenModule,
-          act: chosenAct,
-          category: chosenSection, // backward compatibility
-          state: chosenState
-        });
-        if (!videoRes.data?.success) {
-          throw new Error(videoRes.data?.message || 'Failed to publish video');
-        }
+        formData.append('videoUrl', videoUrl.trim());
         publishedLabels.push(t('Video', 'वीडियो'));
       }
-
       if (includePdf) {
-        const formData = new FormData();
-        formData.append('title', contentTitle.trim());
-        formData.append('section', chosenSection);
-        formData.append('lawModule', chosenModule);
-        formData.append('act', chosenAct);
-        formData.append('category', chosenSection); // backward compatibility
-        formData.append('state', chosenState);
         formData.append('pdf', pdfFile);
-
-        const pdfRes = await adminApi.uploadLegalPdf(formData);
-        if (!pdfRes.data?.success) {
-          throw new Error(pdfRes.data?.message || 'Failed to upload PDF');
-        }
         publishedLabels.push(t('Case Study PDF', 'केस स्टडी पीडीएफ'));
+      }
+
+      const publishRes = await adminApi.publishLawContent(formData);
+      if (!publishRes.data?.success) {
+        throw new Error(publishRes.data?.message || 'Failed to publish legal content');
       }
 
       showToast(
@@ -588,9 +609,52 @@ const LawContent = ({ isHindi }) => {
       filterSection === 'All' ||
       item.section === filterSection ||
       item.category === filterSection;
-    const matchesType = filterType === 'All' || item.type === filterType;
+    const hasVideo = item.type === 'video' || item.type === 'both' || Boolean(item.videoUrl);
+    const hasPdf = item.type === 'pdf' || item.type === 'both' || Boolean(item.pdfUrl);
+    const matchesType =
+      filterType === 'All' ||
+      (filterType === 'video' && hasVideo) ||
+      (filterType === 'pdf' && hasPdf);
     return matchesSection && matchesType;
   });
+
+  // Group matching PDF + Video uploads into 1 unified box/row
+  const groupedResources = Object.values(
+    displayedList.reduce((acc, item) => {
+      const sectionVal = item.section || item.category || '1';
+      const groupKey = [
+        (item.title || '').trim().toLowerCase(),
+        sectionVal.trim().toLowerCase(),
+        (item.lawModule || '').trim().toLowerCase(),
+        (item.act || '').trim().toLowerCase(),
+        (item.state || 'Central').trim().toLowerCase(),
+      ].join('||');
+
+      if (!acc[groupKey]) {
+        acc[groupKey] = {
+          key: groupKey,
+          title: item.title,
+          section: sectionVal,
+          lawModule: item.lawModule,
+          act: item.act,
+          state: item.state || 'Central',
+          videoItem: null,
+          pdfItem: null,
+        };
+      }
+
+      const resolvedVideoUrl = item.videoUrl || (item.type === 'video' ? item.url : '');
+      const resolvedPdfUrl = item.pdfUrl || (item.type === 'pdf' ? item.url : '');
+
+      if (resolvedVideoUrl && filterType !== 'pdf' && !acc[groupKey].videoItem) {
+        acc[groupKey].videoItem = { ...item, type: 'video', url: resolvedVideoUrl };
+      }
+      if (resolvedPdfUrl && filterType !== 'video' && !acc[groupKey].pdfItem) {
+        acc[groupKey].pdfItem = { ...item, type: 'pdf', url: resolvedPdfUrl };
+      }
+      return acc;
+    }, {})
+  );
 
   const viewerPreview = viewerItem ? resolveLawPreview(viewerItem) : null;
 
@@ -808,7 +872,7 @@ const LawContent = ({ isHindi }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Scale size={20} color="#0ea5e9" />
-            <h3 style={{ margin: 0 }}>{t('Published Legal Resources', 'प्रकाशित कानूनी संसाधन')} ({displayedList.length})</h3>
+            <h3 style={{ margin: 0 }}>{t('Published Legal Resources', 'प्रकाशित कानूनी संसाधन')} ({groupedResources.length})</h3>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -853,7 +917,7 @@ const LawContent = ({ isHindi }) => {
           <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
             {t('Loading content...', 'सामग्री लोड हो रही है...')}
           </div>
-        ) : displayedList.length === 0 ? (
+        ) : groupedResources.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
             {t('No legal resources published yet for this selection.', 'इस चयन के लिए अभी तक कोई कानूनी संसाधन प्रकाशित नहीं किया गया है।')}
           </div>
@@ -870,25 +934,30 @@ const LawContent = ({ isHindi }) => {
                 </tr>
               </thead>
               <tbody>
-                {displayedList.map((item) => {
-                  const sectionName = item.section || item.category || '1';
+                {groupedResources.map((group) => {
+                  const sectionName = group.section || '1';
                   const isSec1 = sectionName.startsWith('1') || sectionName.includes('Section 1');
                   const isSec2 = sectionName.startsWith('2') || sectionName.includes('Section 2');
 
                   return (
-                    <tr key={item._id}>
+                    <tr key={group.key}>
                       <td>
-                        <div style={{ fontWeight: '600', color: '#0f172a' }}>{item.title}</div>
-                        {(item.lawModule || item.act) && (
+                        <div style={{ fontWeight: '600', color: '#0f172a' }}>{group.title}</div>
+                        {(group.lawModule || group.act) && (
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                            {[item.lawModule, item.act].filter(Boolean).join(' · ')}
+                            {[group.lawModule, group.act].filter(Boolean).join(' · ')}
                           </div>
                         )}
                       </td>
                       <td>
-                        <span className={`badge ${item.type === 'video' ? 'badge-primary' : 'badge-secondary'}`} style={{ textTransform: 'capitalize' }}>
-                          {item.type === 'video' ? '🎬 Video' : '📄 PDF'}
-                        </span>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {group.pdfItem && (
+                            <span className="badge badge-secondary">📄 PDF</span>
+                          )}
+                          {group.videoItem && (
+                            <span className="badge badge-primary">🎬 Video</span>
+                          )}
+                        </div>
                       </td>
                       <td>
                         <span style={{
@@ -903,17 +972,113 @@ const LawContent = ({ isHindi }) => {
                           {sectionName.split(':')[0]}
                         </span>
                       </td>
-                      <td>{item.state || 'Central'}</td>
-                      <td>
-                        <button
-                          type="button"
-                          onClick={() => openViewer(item)}
-                          className="btn btn-primary"
-                          style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                        >
-                          {item.type === 'video' ? <Play size={13} /> : <Eye size={13} />}
-                          {item.type === 'video' ? t('Stream in Admin', 'यहीं चलाएं') : t('View PDF', 'यहीं देखें')}
-                        </button>
+                      <td>{group.state || 'Central'}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'nowrap', alignItems: 'center', position: 'relative' }}>
+                          {(group.pdfItem || group.videoItem) && (
+                            <div style={{ position: 'relative' }}>
+                              <button
+                                type="button"
+                                onClick={() => setOpenMenuKey((prev) => (prev === group.key ? null : group.key))}
+                                className="btn btn-primary"
+                                style={{ padding: '5px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap' }}
+                              >
+                                <Eye size={13} />
+                                {t('View', 'देखें')}
+                                <ChevronDown size={13} />
+                              </button>
+
+                              {openMenuKey === group.key && (
+                                <div
+                                  style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 6px)',
+                                    right: 0,
+                                    minWidth: '165px',
+                                    background: '#ffffff',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: '10px',
+                                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+                                    padding: '6px',
+                                    zIndex: 50,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '4px'
+                                  }}
+                                >
+                                  {group.pdfItem && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuKey(null);
+                                        openViewer(group.pdfItem);
+                                      }}
+                                      style={{
+                                        width: '100%',
+                                        textAlign: 'left',
+                                        background: 'transparent',
+                                        border: 'none',
+                                        borderRadius: '7px',
+                                        padding: '7px 10px',
+                                        fontSize: '12.5px',
+                                        fontWeight: '600',
+                                        color: '#0f172a',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
+                                      }}
+                                    >
+                                      <FileText size={14} color="#0284c7" />
+                                      {t('View Detail (PDF)', 'विवरण देखें (PDF)')}
+                                    </button>
+                                  )}
+                                  {group.videoItem && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuKey(null);
+                                        openViewer(group.videoItem);
+                                      }}
+                                      style={{
+                                        width: '100%',
+                                        textAlign: 'left',
+                                        background: 'transparent',
+                                        border: 'none',
+                                        borderRadius: '7px',
+                                        padding: '7px 10px',
+                                        fontSize: '12.5px',
+                                        fontWeight: '600',
+                                        color: '#0f172a',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
+                                      }}
+                                    >
+                                      <Play size={14} color="#7c3aed" />
+                                      {t('View Video', 'वीडियो देखें')}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuKey(null);
+                              handleDeleteGroup(group);
+                            }}
+                            disabled={deletingKey === group.key}
+                            className="btn btn-danger"
+                            style={{ padding: '5px 9px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
+                            title={t('Delete', 'हटाएं')}
+                          >
+                            <Trash2 size={13} />
+                            {t('Delete', 'हटाएं')}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

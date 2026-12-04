@@ -410,6 +410,7 @@ const BusinessProfiles = ({ isHindi }) => {
               <th>{t('Owner Details', 'मालिक का विवरण')}</th>
               <th>{t('GST / PAN Number', 'GST / PAN नंबर')}</th>
               <th>{t('Payment & Txn ID', 'भुगतान और Txn ID')}</th>
+              <th>{t('Posted (Jobs / Biz)', 'पोस्ट (नौकरी / व्यापार)')}</th>
               <th>{t('Status', 'स्थिति')}</th>
               <th style={{ textAlign: 'right' }}>{t('Actions', 'कार्रवाइयां')}</th>
             </tr>
@@ -417,7 +418,7 @@ const BusinessProfiles = ({ isHindi }) => {
           <tbody>
             {loadingBusiness ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
+                <td colSpan="7" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
                   <Building2 size={24} style={{ animation: 'spin 1s linear infinite', marginBottom: '8px' }} />
                   <div>{t('Loading business profiles...', 'व्यापार प्रोफ़ाइल लोड हो रही हैं...')}</div>
                 </td>
@@ -557,6 +558,22 @@ const BusinessProfiles = ({ isHindi }) => {
                     </div>
                   </td>
 
+                  {/* Posted Jobs / Business Opportunities Count */}
+                  <td>
+                    {biz.status === 'approved' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
+                        <span style={{ fontWeight: 600, color: '#0369a1' }}>
+                          {t('Jobs', 'नौकरियां')}: {biz.jobPostsCount ?? 0}
+                        </span>
+                        <span style={{ fontWeight: 600, color: '#0f766e' }}>
+                          {t('Opportunities', 'अवसर')}: {biz.businessOpportunitiesCount ?? 0}
+                        </span>
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>—</span>
+                    )}
+                  </td>
+
                   {/* Status Badge */}
                   <td>
                     <span className={`badge ${
@@ -624,7 +641,7 @@ const BusinessProfiles = ({ isHindi }) => {
               })
             ) : (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
+                <td colSpan="7" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
                   <Building2 size={36} color="#cbd5e1" style={{ marginBottom: '12px' }} />
                   <div style={{ fontWeight: '600', fontSize: '15px', color: 'var(--text-main)' }}>
                     {t('No business profiles found.', 'कोई व्यापार प्रोफ़ाइल नहीं मिली।')}

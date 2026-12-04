@@ -41,7 +41,7 @@ const navItems = [
   { icon: LayoutDashboard, hi: 'डैशबोर्ड', en: 'Dashboard', path: '/' },
   { icon: UsersIcon, hi: 'उपयोगकर्ता', en: 'Users', path: '/users' },
   { icon: Building2, hi: 'व्यापार प्रोफ़ाइल', en: 'Business Profiles', path: '/business-profiles' },
-  // { icon: Briefcase, hi: 'व्यापार पोस्ट', en: 'Business Posts', path: '/business-posts' },
+  { icon: Briefcase, hi: 'व्यावसायिक अवसर', en: 'Business Opportunities', path: '/business-posts' },
   // { icon: FileText, hi: 'नौकरी पोस्ट', en: 'Job Posts', path: '/job-posts' },
     { icon: ShieldAlert, hi: 'धोखाधड़ी रिपोर्ट', en: 'Fraud Reports', path: '/opportunity-reports' },
   { icon: ShieldAlert, hi: 'चैट रिपोर्ट', en: 'Chat Reports', path: '/chat-reports' },

@@ -230,8 +230,12 @@ const AdminDashboard = ({ isHindi }) => {
 
             <div style={{ marginTop: '8px', padding: '14px', borderRadius: '12px', background: '#f8fafc', border: '1px dashed var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ fontSize: '13px', fontWeight: '700' }}>Emergency Dispatch Tunnel</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Connected to 112 / Regional control rooms</div>
+                <div style={{ fontSize: '13px', fontWeight: '700' }}>
+                  {t('SOS Alert Relay', 'SOS अलर्ट रिले')}
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  {t('Dispatches SOS alerts to registered emergency contacts', 'पंजीकृत आपातकालीन संपर्कों को SOS अलर्ट भेजता है')}
+                </div>
               </div>
               <Activity size={20} color="var(--primary)" />
             </div>
