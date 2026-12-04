@@ -117,9 +117,9 @@ const BusinessPosts = ({ isHindi }) => {
     return matchesSearch && matchesStatus;
   });
 
-  const pendingCount = counts.pending ?? posts.filter((p) => (p.approvalStatus || 'pending') === 'pending').length;
-  const approvedCount = counts.approved ?? posts.filter((p) => p.approvalStatus === 'approved').length;
-  const rejectedCount = counts.rejected ?? posts.filter((p) => p.approvalStatus === 'rejected').length;
+  const pendingCount = posts.filter((p) => (p.approvalStatus || 'pending') === 'pending').length;
+  const approvedCount = posts.filter((p) => p.approvalStatus === 'approved').length;
+  const rejectedCount = posts.filter((p) => p.approvalStatus === 'rejected').length;
 
   return (
     <div className="content">
@@ -189,10 +189,24 @@ const BusinessPosts = ({ isHindi }) => {
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
           gap: '16px',
-          margin: '20px 0 24px',
+        margin: '20px 0 24px',
         }}
       >
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div
+          className="card"
+          role="button"
+          tabIndex={0}
+          onClick={() => setStatusFilter('ALL')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setStatusFilter('ALL'); }}
+          style={{
+            padding: '18px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            cursor: 'pointer',
+            border: statusFilter === 'ALL' ? '2px solid #2563eb' : undefined,
+          }}
+        >
           <div
             style={{
               width: '48px',
@@ -215,7 +229,21 @@ const BusinessPosts = ({ isHindi }) => {
           </div>
         </div>
 
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div
+          className="card"
+          role="button"
+          tabIndex={0}
+          onClick={() => setStatusFilter('pending')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setStatusFilter('pending'); }}
+          style={{
+            padding: '18px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            cursor: 'pointer',
+            border: statusFilter === 'pending' ? '2px solid #f59e0b' : undefined,
+          }}
+        >
           <div
             style={{
               width: '48px',
@@ -238,7 +266,21 @@ const BusinessPosts = ({ isHindi }) => {
           </div>
         </div>
 
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div
+          className="card"
+          role="button"
+          tabIndex={0}
+          onClick={() => setStatusFilter('approved')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setStatusFilter('approved'); }}
+          style={{
+            padding: '18px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            cursor: 'pointer',
+            border: statusFilter === 'approved' ? '2px solid #10b981' : undefined,
+          }}
+        >
           <div
             style={{
               width: '48px',
@@ -261,7 +303,21 @@ const BusinessPosts = ({ isHindi }) => {
           </div>
         </div>
 
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div
+          className="card"
+          role="button"
+          tabIndex={0}
+          onClick={() => setStatusFilter('rejected')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setStatusFilter('rejected'); }}
+          style={{
+            padding: '18px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            cursor: 'pointer',
+            border: statusFilter === 'rejected' ? '2px solid #ef4444' : undefined,
+          }}
+        >
           <div
             style={{
               width: '48px',
