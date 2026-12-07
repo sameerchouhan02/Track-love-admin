@@ -285,71 +285,7 @@ const LawClassificationFields = ({
         )}
       </div>
 
-      {/* Law Module Dropdown + Manual Add */}
-      <div className="form-group">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <label style={{ margin: 0 }}>{t('Law Module', 'लॉ मॉड्यूल')}</label>
-          <button
-            type="button"
-            onClick={() => setShowAddModule((prev) => !prev)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#0284c7',
-              fontSize: '12px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '3px',
-              padding: 0
-            }}
-          >
-            <Plus size={13} />
-            {showAddModule ? t('Close', 'बंद करें') : t('Add Manually', 'मैन्युअल जोड़ें')}
-          </button>
-        </div>
-
-        <select
-          className="form-control"
-          value={lawModule}
-          onChange={(e) => onLawModuleChange(e.target.value)}
-        >
-          {moduleOptions.length === 0 ? (
-            <option value="">{t('No module yet — add manually', 'कोई मॉड्यूल नहीं — मैन्युअल जोड़ें')}</option>
-          ) : (
-            moduleOptions.map((mod) => (
-              <option key={mod} value={mod}>{mod}</option>
-            ))
-          )}
-        </select>
-
-        {showAddModule && (
-          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-            <input
-              type="text"
-              className="form-control"
-              placeholder={t('e.g. POCSO Act, 2012 or custom topic...', 'उदा. POCSO Act, 2012 या नया टॉपिक...')}
-              value={manualModule}
-              onChange={(e) => setManualModule(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  submitManualModule();
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={submitManualModule}
-              style={{ whiteSpace: 'nowrap' }}
-            >
-              {t('Add', 'जोड़ें')}
-            </button>
-          </div>
-        )}
-      </div>
+      {/* Legal Section / Syllabus ends here */}
     </>
   );
 };
@@ -561,7 +497,6 @@ const LawContent = ({ isHindi }) => {
       const formData = new FormData();
       formData.append('title', contentTitle.trim());
       formData.append('section', chosenSection);
-      formData.append('lawModule', chosenModule);
       formData.append('act', chosenAct);
       formData.append('category', chosenSection); // backward compatibility
       formData.append('state', chosenState);
