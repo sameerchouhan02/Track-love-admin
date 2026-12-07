@@ -56,7 +56,8 @@ const LawClassificationFields = ({
   onAddSection,
   onAddModule,
   onAddAct,
-  onAddState
+  onAddState,
+  titleField
 }) => {
   const [showAddSection, setShowAddSection] = useState(false);
   const [showAddModule, setShowAddModule] = useState(false);
@@ -95,13 +96,13 @@ const LawClassificationFields = ({
 
   return (
     <>
-      {/* Law Module Dropdown + Manual Add */}
+      {/* 1. Applicable State Dropdown + Manual Add */}
       <div className="form-group">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <label style={{ margin: 0 }}>{t('Law Module', 'लॉ मॉड्यूल')}</label>
+          <label style={{ margin: 0 }}>{t('Applicable State', 'लागू राज्य')}</label>
           <button
             type="button"
-            onClick={() => setShowAddModule((prev) => !prev)}
+            onClick={() => setShowAddState((prev) => !prev)}
             style={{
               background: 'transparent',
               border: 'none',
@@ -116,43 +117,39 @@ const LawClassificationFields = ({
             }}
           >
             <Plus size={13} />
-            {showAddModule ? t('Close', 'बंद करें') : t('Add Manually', 'मैन्युअल जोड़ें')}
+            {showAddState ? t('Close', 'बंद करें') : t('Add State', 'राज्य जोड़ें')}
           </button>
         </div>
 
         <select
           className="form-control"
-          value={lawModule}
-          onChange={(e) => onLawModuleChange(e.target.value)}
+          value={stateVal}
+          onChange={(e) => onStateChange(e.target.value)}
         >
-          {moduleOptions.length === 0 ? (
-            <option value="">{t('No module yet — add manually', 'कोई मॉड्यूल नहीं — मैन्युअल जोड़ें')}</option>
-          ) : (
-            moduleOptions.map((mod) => (
-              <option key={mod} value={mod}>{mod}</option>
-            ))
-          )}
+          {statesList.map((st) => (
+            <option key={st} value={st}>{st}</option>
+          ))}
         </select>
 
-        {showAddModule && (
+        {showAddState && (
           <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
             <input
               type="text"
               className="form-control"
-              placeholder={t('e.g. POCSO Act, 2012 or custom topic...', 'उदा. POCSO Act, 2012 या नया टॉपिक...')}
-              value={manualModule}
-              onChange={(e) => setManualModule(e.target.value)}
+              placeholder={t('Enter state name...', 'राज्य का नाम लिखें...')}
+              value={manualState}
+              onChange={(e) => setManualState(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  submitManualModule();
+                  submitManualState();
                 }
               }}
             />
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={submitManualModule}
+              onClick={submitManualState}
               style={{ whiteSpace: 'nowrap' }}
             >
               {t('Add', 'जोड़ें')}
@@ -161,7 +158,10 @@ const LawClassificationFields = ({
         )}
       </div>
 
-      {/* Act Dropdown + Manual Add */}
+      {/* 2. Title */}
+      {titleField}
+
+      {/* 3. Act Dropdown + Manual Add */}
       <div className="form-group">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
           <label style={{ margin: 0 }}>{t('Act', 'अधिनियम (Act)')}</label>
@@ -223,10 +223,10 @@ const LawClassificationFields = ({
         )}
       </div>
 
-      {/* Legal Section Dropdown + Manual Add */}
+      {/* 4. Legal Section / Syllabus Dropdown + Manual Add */}
       <div className="form-group">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <label style={{ margin: 0 }}>{t('Legal Section (Syllabus)', 'कानूनी धारा / भाग')}</label>
+          <label style={{ margin: 0 }}>{t('Legal Section / Syllabus', 'कानूनी धारा / पाठ्यक्रम')}</label>
           <button
             type="button"
             onClick={() => setShowAddSection((prev) => !prev)}
@@ -285,13 +285,13 @@ const LawClassificationFields = ({
         )}
       </div>
 
-      {/* Applicable State Dropdown + Manual Add */}
+      {/* Law Module Dropdown + Manual Add */}
       <div className="form-group">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <label style={{ margin: 0 }}>{t('Applicable State', 'लागू राज्य')}</label>
+          <label style={{ margin: 0 }}>{t('Law Module', 'लॉ मॉड्यूल')}</label>
           <button
             type="button"
-            onClick={() => setShowAddState((prev) => !prev)}
+            onClick={() => setShowAddModule((prev) => !prev)}
             style={{
               background: 'transparent',
               border: 'none',
@@ -306,39 +306,43 @@ const LawClassificationFields = ({
             }}
           >
             <Plus size={13} />
-            {showAddState ? t('Close', 'बंद करें') : t('Add State', 'राज्य जोड़ें')}
+            {showAddModule ? t('Close', 'बंद करें') : t('Add Manually', 'मैन्युअल जोड़ें')}
           </button>
         </div>
 
         <select
           className="form-control"
-          value={stateVal}
-          onChange={(e) => onStateChange(e.target.value)}
+          value={lawModule}
+          onChange={(e) => onLawModuleChange(e.target.value)}
         >
-          {statesList.map((st) => (
-            <option key={st} value={st}>{st}</option>
-          ))}
+          {moduleOptions.length === 0 ? (
+            <option value="">{t('No module yet — add manually', 'कोई मॉड्यूल नहीं — मैन्युअल जोड़ें')}</option>
+          ) : (
+            moduleOptions.map((mod) => (
+              <option key={mod} value={mod}>{mod}</option>
+            ))
+          )}
         </select>
 
-        {showAddState && (
+        {showAddModule && (
           <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
             <input
               type="text"
               className="form-control"
-              placeholder={t('Enter state name...', 'राज्य का नाम लिखें...')}
-              value={manualState}
-              onChange={(e) => setManualState(e.target.value)}
+              placeholder={t('e.g. POCSO Act, 2012 or custom topic...', 'उदा. POCSO Act, 2012 या नया टॉपिक...')}
+              value={manualModule}
+              onChange={(e) => setManualModule(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  submitManualState();
+                  submitManualModule();
                 }
               }}
             />
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={submitManualState}
+              onClick={submitManualModule}
               style={{ whiteSpace: 'nowrap' }}
             >
               {t('Add', 'जोड़ें')}
@@ -697,18 +701,6 @@ const LawContent = ({ isHindi }) => {
         </div>
 
         <form onSubmit={handlePublishContent}>
-          <div className="form-group">
-            <label>{t('Title', 'शीर्षक')}</label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder={t('Enter title for video / case study...', 'वीडियो / केस स्टडी का शीर्षक लिखें...')}
-              value={contentTitle}
-              onChange={(e) => setContentTitle(e.target.value)}
-              required
-            />
-          </div>
-
           <LawClassificationFields
             t={t}
             sectionsConfig={sectionsConfig}
@@ -737,12 +729,85 @@ const LawContent = ({ isHindi }) => {
             onAddModule={(sec, val) => addCustomModuleToDropdown(sec, val, setLawModule, setManualModule)}
             onAddAct={(val) => addCustomActToDropdown(val, setAct, setManualAct)}
             onAddState={(val) => addCustomStateToDropdown(val, setStateVal, setManualState)}
+            titleField={
+              <div className="form-group">
+                <label>{t('Title', 'शीर्षक')}</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder={t('Enter title for video / case study...', 'वीडियो / केस स्टडी का शीर्षक लिखें...')}
+                  value={contentTitle}
+                  onChange={(e) => setContentTitle(e.target.value)}
+                  required
+                />
+              </div>
+            }
           />
 
-          {/* Checkboxes: Upload Video, Case Study PDF, or Both */}
+          {/* 5. YouTube Video URL */}
+          <div className="form-group" style={{ opacity: includeVideo ? 1 : 0.6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <label style={{ margin: 0 }}>{t('YouTube Video URL', 'यूट्यूब वीडियो यूआरएल')}</label>
+              {includeVideo && videoUrl.trim() && (
+                <button
+                  type="button"
+                  onClick={() => openViewer({
+                    title: contentTitle || t('Video Stream Preview', 'वीडियो स्ट्रीम पूर्वावलोकन'),
+                    type: 'video',
+                    url: videoUrl,
+                    section,
+                    lawModule,
+                    act,
+                    state: stateVal
+                  })}
+                  style={{
+                    background: '#e0f2fe',
+                    color: '#0369a1',
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '3px 8px',
+                    fontSize: '11.5px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  <Play size={11} />
+                  {t('Test Stream', 'स्ट्रीम जाँचें')}
+                </button>
+              )}
+            </div>
+            <input
+              type="url"
+              className="form-control"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              placeholder="https://youtube.com/watch?v=... or direct stream URL"
+              disabled={!includeVideo}
+              required={includeVideo}
+            />
+          </div>
+
+          {/* 6. Relevant Case Study (PDF) */}
+          <div className="form-group" style={{ opacity: includePdf ? 1 : 0.6 }}>
+            <label>{t('Relevant Case Study (PDF)', 'संबंधित केस स्टडी (पीडीएफ)')}</label>
+            <input
+              ref={pdfInputRef}
+              type="file"
+              className="form-control"
+              accept=".pdf"
+              onChange={(e) => setPdfFile(e.target.files[0])}
+              disabled={!includePdf}
+              required={includePdf}
+            />
+          </div>
+
+          {/* 7. Select Upload Type (Video, Case Study, Both) */}
           <div className="form-group">
             <label style={{ display: 'block', marginBottom: '8px' }}>
-              {t('Select Upload Type (Video, Case Study, or Both)', 'अपलोड प्रकार चुनें (वीडियो, केस स्टडी, या दोनों)')}
+              {t('Select Upload Type (Video, Case Study, Both)', 'अपलोड प्रकार चुनें (वीडियो, केस स्टडी, दोनों)')}
             </label>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
               <label style={{
@@ -751,19 +816,23 @@ const LawContent = ({ isHindi }) => {
                 gap: '8px',
                 padding: '10px 14px',
                 borderRadius: '10px',
-                border: includeVideo ? '1.5px solid #0ea5e9' : '1px solid #cbd5e1',
-                background: includeVideo ? '#f0f9ff' : '#ffffff',
+                border: includeVideo && !includePdf ? '1.5px solid #0ea5e9' : '1px solid #cbd5e1',
+                background: includeVideo && !includePdf ? '#f0f9ff' : '#ffffff',
                 cursor: 'pointer',
                 fontWeight: '600',
                 fontSize: '13.5px'
               }}>
                 <input
-                  type="checkbox"
-                  checked={includeVideo}
-                  onChange={(e) => setIncludeVideo(e.target.checked)}
+                  type="radio"
+                  name="lawUploadType"
+                  checked={includeVideo && !includePdf}
+                  onChange={() => {
+                    setIncludeVideo(true);
+                    setIncludePdf(false);
+                  }}
                 />
                 <Video size={16} color="#0ea5e9" />
-                <span>{t('Video URL', 'वीडियो यूआरएल')}</span>
+                <span>{t('Video', 'वीडियो')}</span>
               </label>
 
               <label style={{
@@ -772,82 +841,51 @@ const LawContent = ({ isHindi }) => {
                 gap: '8px',
                 padding: '10px 14px',
                 borderRadius: '10px',
-                border: includePdf ? '1.5px solid #8b5cf6' : '1px solid #cbd5e1',
-                background: includePdf ? '#f5f3ff' : '#ffffff',
+                border: !includeVideo && includePdf ? '1.5px solid #8b5cf6' : '1px solid #cbd5e1',
+                background: !includeVideo && includePdf ? '#f5f3ff' : '#ffffff',
                 cursor: 'pointer',
                 fontWeight: '600',
                 fontSize: '13.5px'
               }}>
                 <input
-                  type="checkbox"
-                  checked={includePdf}
-                  onChange={(e) => setIncludePdf(e.target.checked)}
+                  type="radio"
+                  name="lawUploadType"
+                  checked={!includeVideo && includePdf}
+                  onChange={() => {
+                    setIncludeVideo(false);
+                    setIncludePdf(true);
+                  }}
                 />
                 <FileText size={16} color="#8b5cf6" />
-                <span>{t('Case Study PDF', 'केस स्टडी पीडीएफ')}</span>
+                <span>{t('Case Study', 'केस स्टडी')}</span>
+              </label>
+
+              <label style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                border: includeVideo && includePdf ? '1.5px solid #10b981' : '1px solid #cbd5e1',
+                background: includeVideo && includePdf ? '#ecfdf5' : '#ffffff',
+                cursor: 'pointer',
+                fontWeight: '600',
+                fontSize: '13.5px'
+              }}>
+                <input
+                  type="radio"
+                  name="lawUploadType"
+                  checked={includeVideo && includePdf}
+                  onChange={() => {
+                    setIncludeVideo(true);
+                    setIncludePdf(true);
+                  }}
+                />
+                <UploadCloud size={16} color="#10b981" />
+                <span>{t('Both', 'दोनों')}</span>
               </label>
             </div>
           </div>
-
-          {includeVideo && (
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label style={{ margin: 0 }}>{t('YouTube / Video Stream URL', 'यूट्यूब / वीडियो स्ट्रीम यूआरएल')}</label>
-                {videoUrl.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => openViewer({
-                      title: contentTitle || t('Video Stream Preview', 'वीडियो स्ट्रीम पूर्वावलोकन'),
-                      type: 'video',
-                      url: videoUrl,
-                      section,
-                      lawModule,
-                      act,
-                      state: stateVal
-                    })}
-                    style={{
-                      background: '#e0f2fe',
-                      color: '#0369a1',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '3px 8px',
-                      fontSize: '11.5px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <Play size={11} />
-                    {t('Test Stream', 'स्ट्रीम जाँचें')}
-                  </button>
-                )}
-              </div>
-              <input
-                type="url"
-                className="form-control"
-                value={videoUrl}
-                onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="https://youtube.com/watch?v=... or direct stream URL"
-                required={includeVideo}
-              />
-            </div>
-          )}
-
-          {includePdf && (
-            <div className="form-group">
-              <label>{t('Select Case Study PDF Document', 'केस स्टडी पीडीएफ दस्तावेज़ चुनें')}</label>
-              <input
-                ref={pdfInputRef}
-                type="file"
-                className="form-control"
-                accept=".pdf"
-                onChange={(e) => setPdfFile(e.target.files[0])}
-                required={includePdf}
-              />
-            </div>
-          )}
 
           <button
             type="submit"
