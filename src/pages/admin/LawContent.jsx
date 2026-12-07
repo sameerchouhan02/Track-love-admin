@@ -395,6 +395,7 @@ const LawContent = ({ isHindi }) => {
   const [streamStatus, setStreamStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [useDocsFallback, setUseDocsFallback] = useState(false);
   const [deletingKey, setDeletingKey] = useState(null);
+  const [deleteTargetGroup, setDeleteTargetGroup] = useState(null);
   const [openMenuKey, setOpenMenuKey] = useState(null);
 
   const t = (en, hi) => (isHindi ? hi : en);
@@ -508,16 +509,8 @@ const LawContent = ({ isHindi }) => {
   };
 
   const handleDeleteGroup = async (group) => {
-    const itemsToDelete = [group.pdfItem, group.videoItem].filter(Boolean);
+    const itemsToDelete = [group?.pdfItem, group?.videoItem].filter(Boolean);
     if (!itemsToDelete.length) return;
-
-    const confirmed = window.confirm(
-      t(
-        `Delete "${group.title}"? This will remove the selected ${itemsToDelete.map((i) => i.type.toUpperCase()).join(' & ')} resource(s).`,
-        `क्या आप "${group.title}" को हटाना चाहते हैं?`
-      )
-    );
-    if (!confirmed) return;
 
     try {
       setDeletingKey(group.key);
@@ -528,6 +521,7 @@ const LawContent = ({ isHindi }) => {
       if (viewerItem && deletedIds.has(viewerItem._id)) {
         setViewerItem(null);
       }
+      setDeleteTargetGroup(null);
       showToast(t('Legal resource deleted successfully!', 'कानूनी संसाधन सफलतापूर्वक हटाया गया!'));
     } catch (err) {
       alert(err?.response?.data?.message || t('Failed to delete legal resource.', 'कानूनी संसाधन हटाने में विफल।'));
@@ -1106,7 +1100,7 @@ const LawContent = ({ isHindi }) => {
                             type="button"
                             onClick={() => {
                               setOpenMenuKey(null);
-                              handleDeleteGroup(group);
+                              setDeleteTargetGroup(group);
                             }}
                             disabled={deletingKey === group.key}
                             className="btn btn-danger"
@@ -1302,6 +1296,110 @@ const LawContent = ({ isHindi }) => {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CUSTOM DELETE CONFIRMATION MODAL */}
+      {deleteTargetGroup && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10001,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(5px)',
+            padding: '20px'
+          }}
+          onClick={() => {
+            if (!deletingKey) setDeleteTargetGroup(null);
+          }}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              width: '100%',
+              maxWidth: '440px',
+              borderRadius: '16px',
+              padding: '24px',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.3)',
+              border: '1px solid #e2e8f0'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  background: '#fef2f2',
+                  color: '#dc2626',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                <Trash2 size={22} />
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: '#0f172a' }}>
+                  {t('Delete Legal Resource?', 'कानूनी संसाधन हटाएं?')}
+                </h3>
+                <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '2px' }}>
+                  {t('This action cannot be undone.', 'यह क्रिया पूर्ववत नहीं की जा सकती।')}
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                marginBottom: '20px'
+              }}
+            >
+              <div style={{ fontWeight: '700', fontSize: '14px', color: '#0f172a', marginBottom: '6px' }}>
+                {deleteTargetGroup.title}
+              </div>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {deleteTargetGroup.pdfItem && <span className="badge badge-secondary">📄 PDF</span>}
+                {deleteTargetGroup.videoItem && <span className="badge badge-primary">🎬 Video</span>}
+                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                  • {deleteTargetGroup.state || 'Central'}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={Boolean(deletingKey)}
+                onClick={() => setDeleteTargetGroup(null)}
+                style={{ flex: 1 }}
+              >
+                {t('Cancel', 'रद्द करें')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={deletingKey === deleteTargetGroup.key}
+                onClick={() => handleDeleteGroup(deleteTargetGroup)}
+                style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+              >
+                <Trash2 size={14} />
+                {deletingKey === deleteTargetGroup.key
+                  ? t('Deleting...', 'हटाया जा रहा है...')
+                  : t('Delete', 'हटाएं')}
+              </button>
             </div>
           </div>
         </div>
