@@ -85,7 +85,7 @@ const Users = ({ isHindi }) => {
     }
   };
 
-  // Filter Search for Users
+    // Filter Search for Users
   const filteredUsers = usersList.filter(u => {
     const term = userSearchTerm.toLowerCase();
     const matchesSearch =
@@ -95,6 +95,36 @@ const Users = ({ isHindi }) => {
     const matchesStatus = userStatusFilter === 'All' || u.status === userStatusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  // 👇 YAHAN PASTE KAREIN (Line 98 par, return se theek upar)
+  const handleExportCSV = () => {
+    if (!filteredUsers.length) return;
+
+    const headers = ['Name', 'Role', 'Email', 'Phone', 'City', 'Joined Date', 'Status'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const rows = filteredUsers.map((u) => [
+      u.name,
+      u.role,
+      u.email,
+      u.phone,
+      u.city,
+      u.date,
+      u.status,
+    ].map(escapeCsv).join(','));
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `users-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="content">
@@ -112,10 +142,14 @@ const Users = ({ isHindi }) => {
             )}
           </p>
         </div>
-        <button className="btn btn-primary">
-          <Download size={16} />
-          {t('Export CSV', 'CSV निर्यात करें')}
-        </button>
+        <button
+  className="btn btn-primary"
+  onClick={handleExportCSV}
+  disabled={!filteredUsers.length}
+>
+  <Download size={16} />
+  {t('Export CSV', 'CSV निर्यात करें')}
+</button>
       </div>
 
       {/* Filter and Search Bar */}

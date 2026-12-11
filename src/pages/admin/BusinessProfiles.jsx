@@ -113,6 +113,48 @@ const BusinessProfiles = ({ isHindi }) => {
     return matchesSearch;
   });
 
+    const handleExportCSV = () => {
+    if (!filteredBusiness.length) return;
+
+    const headers = [
+      'Company Name',
+      'Company Type',
+      'Website',
+      'Owner Name',
+      'Owner Email',
+      'Owner Phone',
+      'GST Number',
+      'PAN Number',
+      'Status',
+      'Rejection Reason',
+    ];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const rows = filteredBusiness.map((b) => [
+      b.registeredCompanyName,
+      b.companyType,
+      b.officialWebsite || '',
+      b.ownerId?.name || 'N/A',
+      b.ownerId?.email || 'N/A',
+      b.ownerId?.phone || '',
+      b.gstNumber || '',
+      b.companyPanNumber || '',
+      b.status || '',
+      b.rejectionReason || '',
+    ].map(escapeCsv).join(','));
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `business-profiles-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="content">
       {/* Toast Alert */}
@@ -153,7 +195,11 @@ const BusinessProfiles = ({ isHindi }) => {
             )}
           </p>
         </div>
-        <button className="btn btn-primary">
+                <button
+          className="btn btn-primary"
+          onClick={handleExportCSV}
+          disabled={!filteredBusiness.length}
+        >
           <Download size={16} />
           {t('Export CSV', 'CSV निर्यात करें')}
         </button>
