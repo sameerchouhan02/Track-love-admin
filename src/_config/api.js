@@ -105,6 +105,8 @@ export const adminApi = {
   getOpportunityReports: (params = {}) => apiClient.get("/admin/opportunity-reports", { params }),
   deleteReportedPost: (postType, id) => apiClient.delete(`/admin/posts/${postType}/${id}`),
 
+  getBusinessOpportunities: () => apiClient.get("/admin/business-opportunities"),
+
   getGrievances: () => apiClient.get("/admin/grievances"),
   updateGrievanceStatus: (id, data) => apiClient.patch(`/admin/grievance/${id}/status`, data),
   getSubscriptionsAnalytics: (params = {}) => apiClient.get("/admin/subscriptions", { params }),

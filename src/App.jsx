@@ -8,6 +8,7 @@ import { adminApi } from './_config/api';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import Users from './pages/admin/Users';
 import BusinessProfiles from './pages/admin/BusinessProfiles';
+import BusinessPosts from './pages/admin/BusinessPosts';
 import JobPosts from './pages/admin/JobPosts';
 import ChatReports from './pages/admin/ChatReports';
 import LawContent from './pages/admin/LawContent';
@@ -24,6 +25,7 @@ import {
   LayoutDashboard, 
   Users as UsersIcon, 
   Building2,
+  Briefcase,
   FileText, 
   ShieldAlert, 
   Scale, 
@@ -39,6 +41,7 @@ const navItems = [
   { icon: LayoutDashboard, hi: 'डैशबोर्ड', en: 'Dashboard', path: '/' },
   { icon: UsersIcon, hi: 'उपयोगकर्ता', en: 'Users', path: '/users' },
   { icon: Building2, hi: 'व्यापार प्रोफ़ाइल', en: 'Business Profiles', path: '/business-profiles' },
+  { icon: Briefcase, hi: 'व्यावसायिक अवसर', en: 'Business Opportunities', path: '/business-posts' },
   // { icon: FileText, hi: 'नौकरी पोस्ट', en: 'Job Posts', path: '/job-posts' },
     { icon: ShieldAlert, hi: 'धोखाधड़ी रिपोर्ट', en: 'Fraud Reports', path: '/opportunity-reports' },
   { icon: ShieldAlert, hi: 'चैट रिपोर्ट', en: 'Chat Reports', path: '/chat-reports' },
@@ -174,6 +177,7 @@ function AppContent() {
             <Route path="/" element={<AdminDashboard isHindi={isHindi} />} />
             <Route path="/users" element={<Users isHindi={isHindi} />} />
             <Route path="/business-profiles" element={<BusinessProfiles isHindi={isHindi} />} />
+            <Route path="/business-posts" element={<BusinessPosts isHindi={isHindi} />} />
             <Route path="/job-posts" element={<JobPosts isHindi={isHindi} />} />
             <Route path="/grievances" element={<GrievanceInbox isHindi={isHindi} />} />
 
