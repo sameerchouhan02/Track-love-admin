@@ -25,6 +25,7 @@ import {
 
 const isGstVerified = (biz) => Boolean(biz?.isGstVerified || biz?.isGstNumberVerified);
 const isPanVerified = (biz) => Boolean(biz?.isPanVerified || biz?.isPanNumberVerified);
+const isCinVerified = (biz) => Boolean(biz?.isCinVerified || biz?.isCinNumberVerified);
 
 const getResolvedPayment = (biz) => {
   if (biz?.paymentDetails) return biz.paymentDetails;
@@ -176,6 +177,7 @@ const BusinessProfiles = ({ isHindi }) => {
       (b.registeredCompanyName && b.registeredCompanyName.toLowerCase().includes(term)) ||
       (b.gstNumber && b.gstNumber.toLowerCase().includes(term)) ||
       (b.companyPanNumber && b.companyPanNumber.toLowerCase().includes(term)) ||
+      (b.cinNumber && b.cinNumber.toLowerCase().includes(term)) ||
       (payment.transactionId && payment.transactionId.toLowerCase().includes(term)) ||
       (payment.orderId && payment.orderId.toLowerCase().includes(term)) ||
       (b.ownerId?.name && b.ownerId.name.toLowerCase().includes(term)) ||
@@ -533,11 +535,30 @@ const BusinessProfiles = ({ isHindi }) => {
                         </span>
                       )}
                     </div>
-                    {biz.cinNumber && (
-                      <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#475569', marginTop: '2px' }}>
-                        CIN/CPIN: {biz.cinNumber}
-                      </div>
-                    )}
+                    <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#475569', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>CIN/CPIN: {biz.cinNumber || t('Not Provided', 'उपलब्ध नहीं')}</span>
+                      {biz.cinNumber && isCinVerified(biz) && (
+                        <span
+                          title={t('CIN Verified', 'CIN सत्यापित')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            color: '#16a34a',
+                            fontFamily: 'inherit',
+                            fontSize: '11.5px',
+                            fontWeight: '700'
+                          }}
+                        >
+                          <CheckCircle2 size={14} color="#16a34a" />
+                        </span>
+                      )}
+                      {biz.cinNumber && !isCinVerified(biz) && (
+                        <span style={{ fontFamily: 'inherit', fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
+                          ({t('Not Verified', 'असत्यापित')})
+                        </span>
+                      )}
+                    </div>
                   </td>
 
                   {/* Payment Transaction ID & Status */}
@@ -791,17 +812,32 @@ const BusinessProfiles = ({ isHindi }) => {
                   </div>
                 </div>
 
-                {/* CIN / CPIN Number */}
-                {selectedBusiness.cinNumber && (
-                  <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                {/* CIN / CPIN Number & Status */}
+                <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: selectedBusiness.cinNumber && isCinVerified(selectedBusiness) ? '1px solid #86efac' : '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
                       {t('CIN / CPIN Number', 'CIN / CPIN नंबर')}
                     </div>
-                    <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '4px', color: '#0f172a' }}>
-                      {selectedBusiness.cinNumber}
-                    </div>
+                    {selectedBusiness.cinNumber ? (
+                      isCinVerified(selectedBusiness) ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 7px', borderRadius: '999px', background: '#dcfce7', color: '#15803d', fontSize: '11px', fontWeight: '700' }}>
+                          <CheckCircle2 size={12} /> {t('Verified', 'सत्यापित')}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
+                          {t('Not Verified', 'असत्यापित')}
+                        </span>
+                      )
+                    ) : (
+                      <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: '600' }}>
+                        {t('Not Provided', 'उपलब्ध नहीं')}
+                      </span>
+                    )}
                   </div>
-                )}
+                  <div style={{ fontSize: '14px', fontWeight: '700', fontFamily: 'monospace', marginTop: '4px', color: '#0f172a' }}>
+                    {selectedBusiness.cinNumber || 'N/A'}
+                  </div>
+                </div>
 
                 {/* Corporate Address */}
                 <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
@@ -998,6 +1034,7 @@ const BusinessProfiles = ({ isHindi }) => {
                 {approveConfirmProfile.companyPanNumber && (
                   <span>PAN: <b style={{ fontFamily: 'monospace', color: '#0f172a' }}>{approveConfirmProfile.companyPanNumber}</b></span>
                 )}
+                <span>CIN/CPIN: <b style={{ fontFamily: 'monospace', color: '#0f172a' }}>{approveConfirmProfile.cinNumber || t('Not Provided', 'उपलब्ध नहीं')}</b></span>
               </div>
               <div style={{ fontSize: '12.5px', color: '#475569' }}>
                 {t('Owner:', 'मालिक:')} <b>{approveConfirmProfile.ownerId?.name || 'N/A'}</b> {approveConfirmProfile.ownerId?.email ? `(${approveConfirmProfile.ownerId.email})` : ''}
