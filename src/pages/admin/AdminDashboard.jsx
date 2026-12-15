@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Users,
   CreditCard,
@@ -6,14 +7,45 @@ import {
   ShieldAlert,
   TrendingUp,
   ArrowUpRight,
+  ChevronUp,
+  ChevronDown,
   Activity,
   FileCheck2
 } from 'lucide-react';
-import { adminApi } from '../../_config/api';
+import { adminApi, apiClient } from '../../_config/api';
+
+const formatRelativeTime = (dateValue, t) => {
+  if (!dateValue) return t('Recently', 'हाल ही में');
+  const diffMs = Date.now() - new Date(dateValue).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 0) return t('Just now', 'अभी');
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return t('Just now', 'अभी');
+  if (mins < 60) return `${mins}m ${t('ago', 'पहले')}`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ${t('ago', 'पहले')}`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${t('ago', 'पहले')}`;
+};
 
 const AdminDashboard = ({ isHindi }) => {
+  const navigate = useNavigate();
   const [totalUsers, setTotalUsers] = useState(null);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  const [paidSubscriptions, setPaidSubscriptions] = useState(null);
+  const [loadingSubscriptions, setLoadingSubscriptions] = useState(true);
+  const [pendingApprovals, setPendingApprovals] = useState(null);
+  const [loadingApprovals, setLoadingApprovals] = useState(true);
+  const [reportedCount, setReportedCount] = useState(null);
+  const [loadingReports, setLoadingReports] = useState(true);
+  const [recentActivities, setRecentActivities] = useState([]);
+  const [loadingActivities, setLoadingActivities] = useState(true);
+  const activityListRef = useRef(null);
+
+  const scrollActivities = (direction) => {
+    const el = activityListRef.current;
+    if (!el) return;
+    el.scrollBy({ top: direction === 'up' ? -180 : 180, behavior: 'smooth' });
+  };
 
   const t = (en, hi) => (isHindi ? hi : en);
 
@@ -21,14 +53,134 @@ const AdminDashboard = ({ isHindi }) => {
     const fetchStats = async () => {
       try {
         setLoadingUsers(true);
-        const res = await adminApi.getUsers();
-        if (res.data?.success && Array.isArray(res.data.data)) {
-          setTotalUsers(res.data.data.length);
+        setLoadingSubscriptions(true);
+        setLoadingApprovals(true);
+        setLoadingReports(true);
+        setLoadingActivities(true);
+        const [usersRes, subsRes, bizRes, reportsRes] = await Promise.allSettled([
+          adminApi.getUsers(),
+          adminApi.getSubscriptionsAnalytics(),
+          apiClient.get('/admin/business-profiles'),
+          adminApi.getOpportunityReports({ page: 1, limit: 5 }),
+        ]);
+
+        const activityItems = [];
+
+        if (
+          usersRes.status === 'fulfilled' &&
+          usersRes.value?.data?.success &&
+          Array.isArray(usersRes.value.data.data)
+        ) {
+          const usersList = usersRes.value.data.data;
+          setTotalUsers(usersList.length);
+          const latestUsers = [...usersList]
+            .sort((a, b) => new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0))
+            .slice(0, 3);
+          for (const u of latestUsers) {
+            activityItems.push({
+              id: `user-${u._id}`,
+              type: 'user',
+              title: `${u.name || u.phone || 'User'} registered`,
+              subtitle: u.phone ? `Phone: ${u.phone}` : (u.email || 'New user account'),
+              badge: 'Registered',
+              badgeClass: 'success',
+              createdAt: u.createdAt,
+              route: '/users',
+            });
+          }
         }
+
+        if (subsRes.status === 'fulfilled' && subsRes.value?.data?.success) {
+          const summary = subsRes.value.data?.data?.summary || {};
+          setPaidSubscriptions(
+            typeof summary.paidActivations === 'number'
+              ? summary.paidActivations
+              : 0
+          );
+          const activations = Array.isArray(subsRes.value.data?.data?.activations)
+            ? subsRes.value.data.data.activations
+            : [];
+          for (const act of activations.filter((item) => item?.isPaid).slice(0, 3)) {
+            const companyLabel = act.companyName || act.ownerName || 'Company Profile';
+            const amountLabel = act.amount ? `₹${act.amount}` : 'Paid';
+            activityItems.push({
+              id: `pay-${act.id || act.paymentId || act.orderId || companyLabel}`,
+              type: 'payment',
+              title: `${companyLabel} payment completed (${amountLabel})`,
+              subtitle: act.ownerName || act.ownerEmail || 'Company profile fee paid',
+              badge: 'Paid',
+              badgeClass: 'success',
+              createdAt: act.paidAt || act.activatedAt || act.createdAt,
+            });
+          }
+        }
+
+        if (bizRes.status === 'fulfilled' && bizRes.value?.data?.success) {
+          const counts = bizRes.value.data?.counts;
+          const bizList = Array.isArray(bizRes.value.data?.data) ? bizRes.value.data.data : [];
+          if (typeof counts?.pending === 'number') {
+            setPendingApprovals(counts.pending);
+          } else {
+            setPendingApprovals(
+              bizList.filter((item) => item?.status === 'pending').length
+            );
+          }
+
+          const latestBiz = [...bizList]
+            .sort((a, b) => new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0))
+            .slice(0, 3);
+          for (const b of latestBiz) {
+            const status = b.status || 'pending';
+            activityItems.push({
+              id: `biz-${b._id}`,
+              type: 'business',
+              title: `${b.registeredCompanyName || 'Company Profile'} submitted`,
+              subtitle: b.city || b.companyType || 'Business Profile KYC',
+              badge: status.charAt(0).toUpperCase() + status.slice(1),
+              badgeClass: status === 'approved' ? 'success' : (status === 'rejected' ? 'danger' : 'warning'),
+              createdAt: b.createdAt,
+              route: '/business-profiles',
+            });
+          }
+        }
+
+        if (reportsRes.status === 'fulfilled' && reportsRes.value?.data?.success) {
+          const total = reportsRes.value.data?.pagination?.total;
+          const reportsList = Array.isArray(reportsRes.value.data?.data)
+            ? reportsRes.value.data.data
+            : [];
+          if (typeof total === 'number') {
+            setReportedCount(total);
+          } else {
+            setReportedCount(reportsList.length);
+          }
+
+          for (const r of reportsList.slice(0, 3)) {
+            activityItems.push({
+              id: `rep-${r._id}`,
+              type: 'report',
+              title: r.reason || 'Fraud / Opportunity Report',
+              subtitle: r.companyId?.registeredCompanyName || r.postType || 'Report filed for review',
+              badge: 'Flagged',
+              badgeClass: 'danger',
+              createdAt: r.createdAt,
+              route: '/opportunity-reports',
+            });
+          }
+        }
+
+        activityItems.sort(
+          (a, b) => new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime()
+        );
+        setRecentActivities(activityItems.slice(0, 4));
       } catch {
         console.error('Dashboard stats request failed.');
       } finally {
         setLoadingUsers(false);
+        setLoadingSubscriptions(false);
+        setLoadingApprovals(false);
+        setLoadingReports(false);
+        setLoadingActivities(false);
       }
     };
 
@@ -121,7 +273,19 @@ const AdminDashboard = ({ isHindi }) => {
       <div className="grid-4" style={{ marginBottom: '28px' }}>
 
         {/* Total Users */}
-        <div className="card stat-card">
+        <div
+          className="card stat-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/users')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/users');
+            }
+          }}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="stat-header">
             <span className="stat-title">{t('Total Users', 'कुल उपयोगकर्ता')}</span>
             <div className="stat-icon-box" style={{ background: '#e0f2fe', color: '#0284c7' }}>
@@ -130,49 +294,97 @@ const AdminDashboard = ({ isHindi }) => {
           </div>
           <span className="stat-value">{loadingUsers ? '...' : (totalUsers !== null ? totalUsers.toLocaleString() : '0')}</span>
           <span className="stat-trend trend-up">
-            <TrendingUp size={14} /> +12.4% {t('this month', 'इस महीने')}
+            <ArrowUpRight size={14} /> {t('View all users', 'सभी उपयोगकर्ता देखें')}
           </span>
         </div>
 
         {/* Active Subscriptions */}
-        <div className="card stat-card">
+        <div
+          className="card stat-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/subscriptions')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/subscriptions');
+            }
+          }}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="stat-header">
             <span className="stat-title">{t('Active Subscriptions', 'सक्रिय सदस्यताएँ')}</span>
             <div className="stat-icon-box" style={{ background: '#d1fae5', color: '#059669' }}>
               <CreditCard size={22} />
             </div>
           </div>
-          <span className="stat-value">3,892</span>
+          <span className="stat-value">
+            {loadingSubscriptions
+              ? '...'
+              : (paidSubscriptions !== null ? paidSubscriptions.toLocaleString() : '0')}
+          </span>
           <span className="stat-trend trend-up">
-            <TrendingUp size={14} /> +5.1% {t('this month', 'इस महीने')}
+            <ArrowUpRight size={14} /> {t('Company profile paid', 'कंपनी प्रोफ़ाइल भुगतान')}
           </span>
         </div>
 
         {/* Pending Approvals */}
-        <div className="card stat-card">
+        <div
+          className="card stat-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/business-profiles')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/business-profiles');
+            }
+          }}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="stat-header">
             <span className="stat-title">{t('Pending Approvals', 'लंबित स्वीकृतियां')}</span>
             <div className="stat-icon-box" style={{ background: '#fef3c7', color: '#d97706' }}>
               <Clock size={22} />
             </div>
           </div>
-          <span className="stat-value" style={{ color: '#b45309' }}>42</span>
+          <span className="stat-value" style={{ color: '#b45309' }}>
+            {loadingApprovals
+              ? '...'
+              : (pendingApprovals !== null ? pendingApprovals.toLocaleString() : '0')}
+          </span>
           <span className="stat-trend trend-warning">
-            {t('Action needed', 'कार्रवाई आवश्यक')}
+            <ArrowUpRight size={14} /> {t('Company profiles pending', 'कंपनी प्रोफ़ाइल लंबित')}
           </span>
         </div>
 
         {/* Reported Chats */}
-        <div className="card stat-card">
+        <div
+          className="card stat-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/opportunity-reports')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/opportunity-reports');
+            }
+          }}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="stat-header">
             <span className="stat-title">{t('Reported Chats', 'रिपोर्ट की गई चैट')}</span>
             <div className="stat-icon-box" style={{ background: '#fee2e2', color: '#dc2626' }}>
               <ShieldAlert size={22} />
             </div>
           </div>
-          <span className="stat-value" style={{ color: '#dc2626' }}>7</span>
+          <span className="stat-value" style={{ color: '#dc2626' }}>
+            {loadingReports
+              ? '...'
+              : (reportedCount !== null ? reportedCount.toLocaleString() : '0')}
+          </span>
           <span className="stat-trend" style={{ background: '#fee2e2', color: '#991b1b' }}>
-            {t('Urgent review', 'तत्काल समीक्षा')}
+            <ArrowUpRight size={14} /> {t('View fraud reports', 'धोखाधड़ी रिपोर्ट देखें')}
           </span>
         </div>
       </div>
@@ -181,48 +393,120 @@ const AdminDashboard = ({ isHindi }) => {
       <div className="grid-2">
         {/* Recent Activity Card */}
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '10px' }}>
             <h3 className="section-title" style={{ margin: 0 }}>
               {t('Recent Activity', 'हाल की गतिविधि')}
             </h3>
-            <span style={{ fontSize: '13px', color: 'var(--primary)', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              {t('View all', 'सभी देखें')} <ArrowUpRight size={14} />
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', fontWeight: '600' }}>
+                {loadingActivities ? '...' : `${recentActivities.length} ${t('items', 'गतिविधियाँ')}`}
+              </span>
+              <button
+                type="button"
+                aria-label="Scroll Up"
+                onClick={() => scrollActivities('up')}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  background: '#f8fafc',
+                  color: 'var(--text)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <ChevronUp size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label="Scroll Down"
+                onClick={() => scrollActivities('down')}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  background: '#f8fafc',
+                  color: 'var(--text)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <ChevronDown size={15} />
+              </button>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#dbeafe', color: '#1e40af', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={18} />
+          <div
+            ref={activityListRef}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              maxHeight: '320px',
+              overflowY: 'auto',
+              paddingRight: '4px',
+            }}
+          >
+            {loadingActivities ? (
+              <div style={{ fontSize: '13.5px', color: 'var(--text-muted)', padding: '12px' }}>
+                {t('Loading recent activity...', 'हाल की गतिविधि लोड हो रही है...')}
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13.5px', fontWeight: '600' }}>Ramesh Sharma registered</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Verified via Phone OTP • 10m ago</div>
+            ) : recentActivities.length === 0 ? (
+              <div style={{ fontSize: '13.5px', color: 'var(--text-muted)', padding: '12px' }}>
+                {t('No recent activity found.', 'कोई हाल की गतिविधि नहीं मिली।')}
               </div>
-              <span className="badge success">Verified</span>
-            </div>
+            ) : (
+              recentActivities.map((item) => {
+                const iconBg =
+                  item.type === 'user'
+                    ? '#dbeafe'
+                    : item.type === 'business'
+                      ? '#fef3c7'
+                      : item.type === 'payment'
+                        ? '#d1fae5'
+                        : '#fee2e2';
+                const iconColor =
+                  item.type === 'user'
+                    ? '#1e40af'
+                    : item.type === 'business'
+                      ? '#b45309'
+                      : item.type === 'payment'
+                        ? '#059669'
+                        : '#991b1b';
 
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <FileCheck2 size={18} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13.5px', fontWeight: '600' }}>New Business Opportunity Posted</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Security Agency Services • 45m ago</div>
-              </div>
-              <span className="badge warning">Pending</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#fee2e2', color: '#991b1b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ShieldAlert size={18} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13.5px', fontWeight: '600' }}>Chat conversation flagged</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>User report filed for review • 2h ago</div>
-              </div>
-              <span className="badge danger">Flagged</span>
-            </div>
+                return (
+                  <div
+                    key={item.id}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #f1f5f9' }}
+                  >
+                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: iconBg, color: iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      {item.type === 'user' ? (
+                        <Users size={18} />
+                      ) : item.type === 'business' ? (
+                        <FileCheck2 size={18} />
+                      ) : item.type === 'payment' ? (
+                        <CreditCard size={18} />
+                      ) : (
+                        <ShieldAlert size={18} />
+                      )}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: '600' }}>{item.title}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        {item.subtitle} • {formatRelativeTime(item.createdAt, t)}
+                      </div>
+                    </div>
+                    <span className={`badge ${item.badgeClass}`}>{item.badge}</span>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
 

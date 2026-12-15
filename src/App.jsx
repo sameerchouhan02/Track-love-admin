@@ -10,7 +10,7 @@ import Users from './pages/admin/Users';
 import BusinessProfiles from './pages/admin/BusinessProfiles';
 import BusinessPosts from './pages/admin/BusinessPosts';
 import JobPosts from './pages/admin/JobPosts';
-import ChatReports from './pages/admin/ChatReports';
+// import ChatReports from './pages/admin/ChatReports';
 import LawContent from './pages/admin/LawContent';
 import Subscriptions from './pages/admin/Subscriptions';
 import GovtRequests from './pages/admin/GovtRequests';
@@ -41,10 +41,10 @@ const navItems = [
   { icon: LayoutDashboard, hi: 'डैशबोर्ड', en: 'Dashboard', path: '/' },
   { icon: UsersIcon, hi: 'उपयोगकर्ता', en: 'Users', path: '/users' },
   { icon: Building2, hi: 'व्यापार प्रोफ़ाइल', en: 'Business Profiles', path: '/business-profiles' },
-  { icon: Briefcase, hi: 'व्यापार पोस्ट', en: 'Business Posts', path: '/business-posts' },
-  // { icon: FileText, hi: 'नौकरी पोस्ट', en: 'Job Posts', path: '/job-posts' },
+  { icon: Briefcase, hi: 'व्यावसायिक अवसर', en: 'Business Opportunities', path: '/business-posts' },
+  { icon: FileText, hi: 'नौकरी पोस्ट', en: 'Job Posts', path: '/job-posts' },
   { icon: ShieldAlert, hi: 'धोखाधड़ी रिपोर्ट', en: 'Fraud Reports', path: '/opportunity-reports' },
-  { icon: ShieldAlert, hi: 'चैट रिपोर्ट', en: 'Chat Reports', path: '/chat-reports' },
+  // { icon: ShieldAlert, hi: 'चैट रिपोर्ट', en: 'Chat Reports', path: '/chat-reports' },
   { icon: Scale, hi: 'कानूनी सामग्री', en: 'Law Content', path: '/law-content' },
   { icon: CreditCard, hi: 'सदस्यताएँ', en: 'Subscriptions', path: '/subscriptions' },
   { icon: ShieldAlert, hi: 'शिकायत इनबॉक्स', en: 'Grievance Inbox', path: '/grievances' },
@@ -182,13 +182,13 @@ function AppContent() {
             <Route path="/grievances" element={<GrievanceInbox isHindi={isHindi} />} />
 
             <Route path="/opportunity-reports" element={<OpportunityReports isHindi={isHindi} />} />
-            <Route path="/chat-reports" element={<ChatReports isHindi={isHindi} />} />
+            {/* <Route path="/chat-reports" element={<ChatReports isHindi={isHindi} />} /> */}
             <Route path="/law-content" element={<LawContent isHindi={isHindi} />} />
             <Route path="/subscriptions" element={<Subscriptions isHindi={isHindi} />} />
             <Route path="/govt-requests" element={<GovtRequests isHindi={isHindi} />} />
             <Route path="/feedbacks" element={<Feedbacks isHindi={isHindi} />} />
             <Route path="/admin-profile" element={<AdminProfile isHindi={isHindi} />} />
-            <Route path="/settings" element={<AdminSettings isHindi={isHindi} />} />
+            <Route path="/settings" element={<AdminSettings isHindi={isHindi} onLogout={handleLogout} />} />
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Settings, 
   Lock, 
@@ -20,8 +20,17 @@ import {
 import { adminApi } from '../../_config/api';
 
 
-const AdminSettings = ({ isHindi }) => {
+const AdminSettings = ({ isHindi, onLogout }) => {
   const t = (en, hi) => (isHindi ? hi : en);
+  const logoutTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoutTimerRef.current) {
+        clearTimeout(logoutTimerRef.current);
+      }
+    };
+  }, []);
 
   const [activeTab, setActiveTab] = useState('security');
   const [toastMsg, setToastMsg] = useState('');
@@ -82,10 +91,25 @@ const AdminSettings = ({ isHindi }) => {
       });
 
       if (res.data?.success) {
-        showToast(t('Admin password updated successfully!', 'एडमिन पासवर्ड सफलतापूर्वक अपडेट हो गया!'));
+        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_logged_in');
+        localStorage.removeItem('admin_user_data');
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
+        showToast(
+          t(
+            'Admin password updated! Logging out — please sign in with your new password.',
+            'एडमिन पासवर्ड अपडेट हो गया! लॉगआउट हो रहा है — कृपया नए पासवर्ड से लॉगिन करें।'
+          )
+        );
+        logoutTimerRef.current = setTimeout(() => {
+          if (typeof onLogout === 'function') {
+            onLogout();
+          } else {
+            window.location.assign('/login');
+          }
+        }, 1200);
       }
     } catch (err) {
       const msg = err.message || t('Failed to update password', 'पासवर्ड अपडेट करने में विफल');

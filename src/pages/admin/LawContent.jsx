@@ -32,6 +32,9 @@ import {
   resolveLawPreview
 } from '../../utils/lawMedia';
 
+const formatSectionLabel = (value) =>
+  String(value || '').replace(/^\d+\s*:\s*/, '').trim();
+
 const LawClassificationFields = ({
   t,
   sectionsConfig,
@@ -254,7 +257,7 @@ const LawClassificationFields = ({
           onChange={(e) => onSectionChange(e.target.value)}
         >
           {Object.keys(sectionsConfig).map((sec) => (
-            <option key={sec} value={sec}>{sec}</option>
+            <option key={sec} value={sec}>{formatSectionLabel(sec)}</option>
           ))}
         </select>
 
@@ -864,7 +867,7 @@ const LawContent = ({ isHindi }) => {
             >
               <option value="All">{t('All Sections', 'सभी धाराएँ')}</option>
               {Object.keys(sectionsConfig).map((sec) => (
-                <option key={sec} value={sec}>{sec.split(':')[0]}</option>
+                <option key={sec} value={sec}>{formatSectionLabel(sec)}</option>
               ))}
             </select>
 
@@ -895,14 +898,15 @@ const LawContent = ({ isHindi }) => {
                 <tr>
                   <th>{t('Title', 'शीर्षक')}</th>
                   <th>{t('Type', 'प्रकार')}</th>
-                  <th>{t('Section & Law Module', 'धारा एवं अधिनियम')}</th>
+                  <th>{t('Act', 'अधिनियम (Act)')}</th>
+                  <th>{t('Legal Section', 'कानूनी धारा')}</th>
                   <th>{t('State', 'राज्य')}</th>
                   <th>{t('Action', 'कार्रवाई')}</th>
                 </tr>
               </thead>
               <tbody>
                 {groupedResources.map((group) => {
-                  const sectionName = group.section || '1';
+                  const sectionName = group.section || '';
                   const isSec1 = sectionName.startsWith('1') || sectionName.includes('Section 1');
                   const isSec2 = sectionName.startsWith('2') || sectionName.includes('Section 2');
 
@@ -910,9 +914,9 @@ const LawContent = ({ isHindi }) => {
                     <tr key={group.key}>
                       <td>
                         <div style={{ fontWeight: '600', color: '#0f172a' }}>{group.title}</div>
-                        {(group.lawModule || group.act) && (
+                        {group.lawModule && (
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                            {[group.lawModule, group.act].filter(Boolean).join(' · ')}
+                            {group.lawModule}
                           </div>
                         )}
                       </td>
@@ -929,17 +933,35 @@ const LawContent = ({ isHindi }) => {
                       <td>
                         <span style={{
                           display: 'inline-block',
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                          fontSize: '11.5px',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          fontSize: '12px',
                           fontWeight: '700',
-                          background: isSec1 ? '#e0f2fe' : isSec2 ? '#f3e8ff' : '#ecfdf5',
-                          color: isSec1 ? '#0369a1' : isSec2 ? '#7e22ce' : '#047857'
+                          background: '#e0f2fe',
+                          color: '#0369a1'
                         }}>
-                          {sectionName.split(':')[0]}
+                          {group.act || '—'}
                         </span>
                       </td>
-                      <td>{group.state || 'Central'}</td>
+                      <td>
+                        <span style={{
+                          display: 'inline-block',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          background: isSec1 ? '#f0fdf4' : isSec2 ? '#f3e8ff' : '#f8fafc',
+                          color: isSec1 ? '#15803d' : isSec2 ? '#7e22ce' : '#334155',
+                          border: '1px solid #e2e8f0'
+                        }}>
+                          {formatSectionLabel(sectionName) || '—'}
+                        </span>
+                      </td>
+                      <td>
+                        <span style={{ fontWeight: '600', color: '#334155' }}>
+                          {group.state || 'Central'}
+                        </span>
+                      </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'nowrap', alignItems: 'center', position: 'relative' }}>
                           {(group.pdfItem || group.videoItem) && (
@@ -1118,7 +1140,7 @@ const LawContent = ({ isHindi }) => {
                 </h3>
                 {viewerItem.lawModule && (
                   <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
-                    {viewerItem.section || viewerItem.category} — {viewerItem.lawModule}
+                    {formatSectionLabel(viewerItem.section || viewerItem.category)} — {viewerItem.lawModule}
                   </div>
                 )}
               </div>
