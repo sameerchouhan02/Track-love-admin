@@ -273,7 +273,19 @@ const AdminDashboard = ({ isHindi }) => {
       <div className="grid-4" style={{ marginBottom: '28px' }}>
 
         {/* Total Users */}
-        <div className="card stat-card">
+        <div
+          className="card stat-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/users')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/users');
+            }
+          }}
+          style={{ cursor: 'pointer' }}
+        >
           <div className="stat-header">
             <span className="stat-title">{t('Total Users', 'कुल उपयोगकर्ता')}</span>
             <div className="stat-icon-box" style={{ background: '#e0f2fe', color: '#0284c7' }}>
@@ -282,7 +294,7 @@ const AdminDashboard = ({ isHindi }) => {
           </div>
           <span className="stat-value">{loadingUsers ? '...' : (totalUsers !== null ? totalUsers.toLocaleString() : '0')}</span>
           <span className="stat-trend trend-up">
-            <TrendingUp size={14} /> +12.4% {t('this month', 'इस महीने')}
+            <ArrowUpRight size={14} /> {t('View all users', 'सभी उपयोगकर्ता देखें')}
           </span>
         </div>
 
