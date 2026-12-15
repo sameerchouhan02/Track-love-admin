@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, LogOut, X } from 'lucide-react';
+import { LogOut, X } from 'lucide-react';
+import brandLogo from '../../assets/brand-logo.png';
 
 const Sidebar = ({ isOpen, isHindi, navItems, activePath, onClose, onLogout, adminProfile }) => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -21,8 +22,15 @@ const Sidebar = ({ isOpen, isHindi, navItems, activePath, onClose, onLogout, adm
         
         {/* Brand Header */}
         <div className="sidebar-brand">
-          <div className="brand-logo-icon">
-            <Shield size={22} strokeWidth={2.4} />
+          <div
+            className="brand-logo-icon"
+            style={{ background: '#ffffff', padding: '4px', overflow: 'hidden' }}
+          >
+            <img
+              src={brandLogo}
+              alt="Track Loved One"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
           </div>
           <div>
             <div className="brand-title">Track Loved One</div>

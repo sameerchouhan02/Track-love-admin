@@ -1,419 +1,378 @@
-import React, { useState } from 'react';
-import { 
-  Building2, 
-  Search, 
-  Filter, 
-  CheckCircle2, 
-  XCircle, 
-  AlertTriangle, 
-  Clock, 
-  MapPin, 
-  Phone, 
-  ExternalLink, 
-  ShieldCheck, 
-  Eye, 
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Building2,
   Briefcase,
+  Eye,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Search,
   X,
-  Star
 } from 'lucide-react';
-
-const INITIAL_POSTS = [
-  {
-    id: 'BIZ-101',
-    name: 'SecureGuard 24/7 Rapid Response',
-    category: 'Security & Escort Services',
-    owner: 'Vikram Rajput',
-    phone: '+91 98765 43210',
-    city: 'New Delhi, NCR',
-    rating: 4.8,
-    date: '11 Oct 2026',
-    status: 'Pending',
-    description: 'Licensed private escort and armed bodyguard escort services for night shifts, solo travelers, and VIP airport transits.',
-    docsVerified: true,
-    pricing: '₹1,500 / trip'
-  },
-  {
-    id: 'BIZ-102',
-    name: 'Aastha ElderCare & Companion Vans',
-    category: 'Elderly Care & Transit',
-    owner: 'Dr. Sunita Deshmukh',
-    phone: '+91 98220 11984',
-    city: 'Pune, Maharashtra',
-    rating: 4.9,
-    date: '10 Oct 2026',
-    status: 'Approved',
-    description: 'Wheelchair-accessible ambulance transport, trained emergency paramedic companions for seniors traveling across city hospitals.',
-    docsVerified: true,
-    pricing: '₹800 / hr'
-  },
-  {
-    id: 'BIZ-103',
-    name: 'EagleEye GPS Fleet & Pet Trackers',
-    category: 'Hardware & Tracking Gear',
-    owner: 'Rohan Mehra',
-    phone: '+91 97110 55432',
-    city: 'Bengaluru, Karnataka',
-    rating: 4.5,
-    date: '09 Oct 2026',
-    status: 'Approved',
-    description: 'Miniature 4G LTE waterproof magnetic trackers for vehicles, school backpacks, and pets with lifetime SIM card coverage.',
-    docsVerified: true,
-    pricing: '₹2,499 one-time'
-  },
-  {
-    id: 'BIZ-104',
-    name: 'Shadow Intelligence Investigations',
-    category: 'Private Investigations',
-    owner: 'Anonymous Partner',
-    phone: '+91 91234 00000',
-    city: 'Mumbai, Maharashtra',
-    rating: 3.2,
-    date: '08 Oct 2026',
-    status: 'Flagged',
-    description: 'Unregulated phone tapping and surveillance hardware services advertised without valid state detective agency licensing.',
-    docsVerified: false,
-    pricing: 'Quote on call'
-  }
-];
+import { adminApi } from '../../_config/api';
 
 const BusinessPosts = ({ isHindi }) => {
-  const t = (en, hi) => (isHindi ? hi : en);
-
-  const [posts, setPosts] = useState(INITIAL_POSTS);
+  const t = useCallback((en, hi) => (isHindi ? hi : en), [isHindi]);
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedPost, setSelectedPost] = useState(null);
-  const [toastMsg, setToastMsg] = useState('');
 
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 3000);
-  };
-
-  const handleStatusChange = (id, newStatus) => {
-    setPosts(posts.map(p => p.id === id ? { ...p, status: newStatus } : p));
-    showToast(
-      newStatus === 'Approved' 
-        ? t(`Business post #${id} approved successfully!`, `व्यावसायिक पोस्ट #${id} स्वीकृत की गई!`)
-        : t(`Business post #${id} marked as ${newStatus}.`, `व्यावसायिक पोस्ट #${id} को ${newStatus} चिह्नित किया गया।`)
-    );
-    if (selectedPost && selectedPost.id === id) {
-      setSelectedPost(prev => ({ ...prev, status: newStatus }));
+  const fetchOpportunities = useCallback(async () => {
+    try {
+      const response = await adminApi.getBusinessOpportunities();
+      const data = response?.data?.data;
+      setPosts(Array.isArray(data) ? data : []);
+      setErrorMsg('');
+    } catch (error) {
+      setErrorMsg(
+        error?.response?.data?.message ||
+          t('Failed to load business opportunities.', 'व्यावसायिक अवसर लोड करने में विफल।')
+      );
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [t]);
 
-  const filteredPosts = posts.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.category.toLowerCase().includes(search.toLowerCase()) ||
-      p.city.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  useEffect(() => {
+    fetchOpportunities();
+  }, [fetchOpportunities]);
 
-  const pendingCount = posts.filter(p => p.status === 'Pending').length;
-  const approvedCount = posts.filter(p => p.status === 'Approved').length;
-  const flaggedCount = posts.filter(p => p.status === 'Flagged').length;
+  const query = search.trim().toLowerCase();
+  const filteredPosts = posts.filter((post) =>
+    [
+      post.opportunityHeadline,
+      post.opportunityType,
+      post.companyType,
+      post.state,
+      post.city,
+      post.pincode,
+      post.contactPersonName,
+      post.companyId?.businessName,
+    ].some((value) => (value || '').toLowerCase().includes(query))
+  );
+
+  const detail = (label, value) => (
+    <div key={label}>
+      <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+        {label}
+      </div>
+      <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{value || '—'}</div>
+    </div>
+  );
 
   return (
     <div className="content">
-      {/* Toast Alert */}
-      {toastMsg && (
-        <div style={{
-          position: 'fixed',
-          top: '24px',
-          right: '24px',
-          backgroundColor: '#0f172a',
-          color: '#ffffff',
-          border: '1px solid #10b981',
-          padding: '12px 20px',
-          borderRadius: '12px',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+      <div
+        style={{
           display: 'flex',
+          justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '10px',
-          zIndex: 9999,
-          fontWeight: 600,
-          fontSize: '14px',
-          animation: 'slideDown 0.3s ease-out'
-        }}>
-          <CheckCircle2 size={18} color="#10b981" />
-          {toastMsg}
-        </div>
-      )}
-
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '16px' }}>
+          marginBottom: '20px',
+          flexWrap: 'wrap',
+          gap: '16px',
+        }}
+      >
         <div>
           <h2 className="page-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Building2 size={26} color="var(--primary)" />
-            {t('Business Directory Moderation', 'व्यापार लिस्टिंग मॉडरेशन')}
+            {t('Business Opportunities', 'व्यावसायिक अवसर')}
           </h2>
           <p className="page-subtitle" style={{ margin: '4px 0 0' }}>
-            {t('Review, authenticate, and moderate third-party safety and emergency service providers.', 'सुरक्षा सेवाओं और आपातकालीन प्रदाताओं की समीक्षा व सत्यापन करें।')}
+            {t(
+              'Read-only view of business opportunity posts. Posts are published automatically.',
+              'व्यावसायिक अवसर पोस्ट केवल देखने के लिए हैं। पोस्ट अपने-आप प्रकाशित होती हैं।'
+            )}
           </p>
         </div>
+        <button
+          className="btn btn-secondary"
+          onClick={() => {
+            setLoading(true);
+            fetchOpportunities();
+          }}
+          disabled={loading}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+        >
+          <RefreshCw size={15} />
+          {t('Refresh', 'रीफ्रेश')}
+        </button>
       </div>
 
-      {/* Metrics Row */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: '16px',
-        margin: '20px 0 24px'
-      }}>
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
-            <Briefcase size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              {t('Total Listings', 'कुल लिस्टिंग्स')}
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{posts.length}</div>
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b' }}>
-            <Clock size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              {t('Awaiting Review', 'समीक्षा हेतु लंबित')}
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: '#f59e0b' }}>{pendingCount}</div>
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981' }}>
-            <ShieldCheck size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              {t('Verified & Live', 'सत्यापित और सक्रिय')}
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: '#10b981' }}>{approvedCount}</div>
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#fef2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
-            <AlertTriangle size={24} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              {t('Flagged / Suspicious', 'फ्लैग किया गया')}
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: '#ef4444' }}>{flaggedCount}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="card" style={{ padding: '16px', marginBottom: '20px', display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <div style={{ position: 'relative', flex: '1', minWidth: '260px' }}>
-          <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+      <div
+        className="card"
+        style={{
+          padding: '16px',
+          marginBottom: '20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ position: 'relative', flex: 1, minWidth: '260px' }}>
+          <Search
+            size={18}
+            style={{
+              position: 'absolute',
+              left: '14px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+            }}
+          />
           <input
             type="text"
             className="form-control"
-            placeholder={t('Search by business name, city, or service...', 'व्यापार का नाम, शहर या सेवा खोजें...')}
+            placeholder={t(
+              'Search by headline, location, contact, or company...',
+              'शीर्षक, स्थान, संपर्क या कंपनी से खोजें...'
+            )}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
             style={{ paddingLeft: '42px' }}
           />
         </div>
-
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <Filter size={16} color="var(--text-muted)" />
-          <select 
-            className="form-control" 
-            value={statusFilter} 
-            onChange={(e) => setStatusFilter(e.target.value)}
-            style={{ width: '160px', fontWeight: 500 }}
-          >
-            <option value="ALL">{t('All Statuses', 'सभी स्थितियां')}</option>
-            <option value="Pending">{t('Pending Review', 'समीक्षा हेतु लंबित')}</option>
-            <option value="Approved">{t('Approved', 'स्वीकृत')}</option>
-            <option value="Flagged">{t('Flagged', 'फ्लैग किया गया')}</option>
-          </select>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px' }}>
+          <Briefcase size={16} />
+          {t('Listings', 'लिस्टिंग्स')}: {filteredPosts.length}
         </div>
       </div>
 
-      {/* Posts Cards Grid */}
+      {errorMsg && (
+        <div className="card" style={{ padding: '16px', marginBottom: '20px', color: '#ef4444', fontWeight: 600 }}>
+          {errorMsg}
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
-        {filteredPosts.length === 0 ? (
+        {loading ? (
           <div className="card" style={{ gridColumn: '1 / -1', padding: '50px 20px', textAlign: 'center' }}>
-            <Building2 size={40} color="var(--text-muted)" style={{ margin: '0 auto 12px', display: 'block', opacity: 0.5 }} />
+            {t('Loading business opportunities...', 'व्यावसायिक अवसर लोड हो रहे हैं...')}
+          </div>
+        ) : filteredPosts.length === 0 ? (
+          <div className="card" style={{ gridColumn: '1 / -1', padding: '50px 20px', textAlign: 'center' }}>
+            <Building2
+              size={40}
+              color="var(--text-muted)"
+              style={{ margin: '0 auto 12px', display: 'block', opacity: 0.5 }}
+            />
             <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              {t('No business listings match the filter.', 'कोई व्यावसायिक लिस्टिंग नहीं मिली।')}
+              {t('No business opportunities found.', 'कोई व्यावसायिक अवसर नहीं मिला।')}
             </h3>
           </div>
         ) : (
           filteredPosts.map((post) => (
-            <div key={post.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '20px', transition: 'transform 0.2s, box-shadow 0.2s' }}>
+            <div
+              key={post._id}
+              className="card"
+              style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '20px' }}
+            >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                  <div>
-                    <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--primary)', letterSpacing: '0.5px' }}>
-                      {post.category}
-                    </span>
-                    <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '4px 0 0', color: 'var(--text-primary)' }}>
-                      {post.name}
-                    </h3>
-                  </div>
-                  <div>
-                    {post.status === 'Approved' && (
-                      <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <CheckCircle2 size={12} /> {t('Approved', 'स्वीकृत')}
-                      </span>
-                    )}
-                    {post.status === 'Pending' && (
-                      <span className="badge badge-warning" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <Clock size={12} /> {t('Review Pending', 'लंबित')}
-                      </span>
-                    )}
-                    {post.status === 'Flagged' && (
-                      <span className="badge badge-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <AlertTriangle size={12} /> {t('Flagged', 'संदिग्ध')}
-                      </span>
-                    )}
-                  </div>
+                <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--primary)' }}>
+                  {post.opportunityType || post.companyType}
                 </div>
-
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '14px', minHeight: '40px' }}>
-                  {post.description}
+                <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '4px 0', color: 'var(--text-primary)' }}>
+                  {post.opportunityHeadline || '—'}
+                </h3>
+                {post.companyId?.businessName && (
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '10px' }}>
+                    {post.companyId.businessName}
+                  </div>
+                )}
+                <p
+                  style={{
+                    fontSize: '13px',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.5,
+                    marginBottom: '14px',
+                    whiteSpace: 'pre-wrap',
+                  }}
+                >
+                  {post.opportunityDescription}
                 </p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: 'var(--text-muted)', backgroundColor: 'var(--bg-main)', padding: '12px', borderRadius: '10px', marginBottom: '16px' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: '8px',
+                    backgroundColor: 'var(--bg-main)',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    marginBottom: '12px',
+                    fontSize: '12px',
+                  }}
+                >
+                  {detail(t('State', 'राज्य'), post.state)}
+                  {detail(t('City', 'शहर'), post.city)}
+                  {detail(t('Pincode', 'पिनकोड'), post.pincode)}
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                    fontSize: '12px',
+                    color: 'var(--text-muted)',
+                    backgroundColor: 'var(--bg-main)',
+                    padding: '12px',
+                    borderRadius: '10px',
+                    marginBottom: '16px',
+                  }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <MapPin size={14} color="var(--primary)" />
-                    <span>{post.city}</span>
+                    <span>{post.address || '—'}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Phone size={14} color="var(--primary)" />
-                    <span>{post.owner} ({post.phone})</span>
+                    <span>{post.contactPersonName} ({post.mobileNumber})</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', paddingTop: '4px', borderTop: '1px solid var(--border)' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{post.pricing}</span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#f59e0b', fontWeight: 700 }}>
-                      <Star size={13} fill="#f59e0b" color="#f59e0b" /> {post.rating}
-                    </span>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {t('Investment', 'निवेश')}: {post.requiredInvest || '—'} · {t('Return', 'रिटर्न')}: {post.expectedReturn || '—'}
                   </div>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
-                <button 
-                  className="btn btn-secondary" 
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
+                <button
+                  className="btn btn-secondary"
                   onClick={() => setSelectedPost(post)}
-                  style={{ flex: 1, padding: '8px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                  style={{
+                    width: '100%',
+                    padding: '8px',
+                    fontSize: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                  }}
                 >
                   <Eye size={14} />
-                  {t('Inspect', 'जांचें')}
+                  {t('View Details', 'विवरण देखें')}
                 </button>
-                {post.status !== 'Approved' && (
-                  <button 
-                    className="btn btn-primary" 
-                    onClick={() => handleStatusChange(post.id, 'Approved')}
-                    style={{ flex: 1, padding: '8px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: '#10b981', borderColor: '#10b981' }}
-                  >
-                    <CheckCircle2 size={14} />
-                    {t('Approve', 'स्वीकृत')}
-                  </button>
-                )}
-                {post.status !== 'Flagged' && (
-                  <button 
-                    className="btn btn-danger" 
-                    onClick={() => handleStatusChange(post.id, 'Flagged')}
-                    style={{ padding: '8px 12px', fontSize: '12px' }}
-                    title={t('Flag Listing', 'फ्लैग करें')}
-                  >
-                    <XCircle size={14} />
-                  </button>
-                )}
               </div>
             </div>
           ))
         )}
       </div>
 
-      {/* Details Modal */}
       {selectedPost && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '20px'
-        }}>
-          <div className="card" style={{ maxWidth: '600px', width: '100%', padding: '28px', position: 'relative' }}>
-            <button 
+        <div
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedPost(null);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '20px',
+          }}
+        >
+          <div
+            className="card"
+            style={{ maxWidth: '720px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '28px', position: 'relative' }}
+          >
+            <button
+              aria-label={t('Close details', 'विवरण बंद करें')}
               onClick={() => setSelectedPost(null)}
-              style={{ position: 'absolute', top: '20px', right: '20px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+              style={{
+                position: 'absolute',
+                top: '20px',
+                right: '20px',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--text-muted)',
+              }}
             >
               <X size={20} />
             </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', backgroundColor: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', paddingRight: '24px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--primary-light)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--primary)',
+                  flexShrink: 0,
+                }}
+              >
                 <Building2 size={24} />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>{selectedPost.name}</h3>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{selectedPost.category} • {selectedPost.id}</span>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>{selectedPost.opportunityHeadline}</h3>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  {selectedPost.opportunityType} · {selectedPost.companyType}
+                </span>
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-main)', padding: '16px', borderRadius: '12px', marginBottom: '16px', fontSize: '13px' }}>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{selectedPost.description}</p>
+            <div style={{ backgroundColor: 'var(--bg-main)', padding: '16px', borderRadius: '12px', marginBottom: '18px' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, marginBottom: '6px' }}>
+                {t('Description', 'विवरण')}
+              </div>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                {selectedPost.opportunityDescription || '—'}
+              </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px', fontSize: '13px' }}>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>{t('Proprietor', 'मालिक')}</span>
-                <div style={{ fontWeight: 600 }}>{selectedPost.owner}</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>{t('Direct Contact', 'संपर्क')}</span>
-                <div style={{ fontWeight: 600 }}>{selectedPost.phone}</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>{t('Service Area', 'सेवा क्षेत्र')}</span>
-                <div style={{ fontWeight: 600 }}>{selectedPost.city}</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>{t('Document Verification', 'दस्तावेज़ सत्यापन')}</span>
-                <div style={{ fontWeight: 600, color: selectedPost.docsVerified ? '#10b981' : '#ef4444' }}>
-                  {selectedPost.docsVerified ? t('Verified Govt GST/ID', 'सत्यापित') : t('Missing Documents', 'अपूर्ण')}
-                </div>
-              </div>
+            <h4 style={{ margin: '0 0 12px', fontSize: '14px' }}>{t('Opportunity Details', 'अवसर का विवरण')}</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '14px', marginBottom: '20px', fontSize: '13px' }}>
+              {detail(t('Opportunity Type', 'अवसर का प्रकार'), selectedPost.opportunityType)}
+              {detail(t('Company Type', 'कंपनी का प्रकार'), selectedPost.companyType)}
+              {detail(t('Investment Required', 'आवश्यक निवेश'), selectedPost.requiredInvest)}
+              {detail(t('Area', 'क्षेत्रफल'), selectedPost.area)}
+              {detail(t('Expected Return', 'अपेक्षित रिटर्न'), selectedPost.expectedReturn)}
+              {detail(t('Listing Status', 'लिस्टिंग स्थिति'), selectedPost.status)}
+              {detail(t('State', 'राज्य'), selectedPost.state)}
+              {detail(t('City', 'शहर'), selectedPost.city)}
+              {detail(t('Pincode', 'पिनकोड'), selectedPost.pincode)}
+              {detail(t('Address', 'पता'), selectedPost.address)}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <h4 style={{ margin: '0 0 12px', fontSize: '14px' }}>{t('Contact Details', 'संपर्क विवरण')}</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginBottom: '20px', fontSize: '13px' }}>
+              {detail(t('Contact Person', 'संपर्क व्यक्ति'), selectedPost.contactPersonName)}
+              {detail(t('Mobile Number', 'मोबाइल नंबर'), selectedPost.mobileNumber)}
+              {detail(t('Business Email', 'व्यावसायिक ईमेल'), selectedPost.businessEmail)}
+            </div>
+
+            <h4 style={{ margin: '0 0 12px', fontSize: '14px' }}>{t('Company & Owner', 'कंपनी और मालिक')}</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginBottom: '20px', fontSize: '13px' }}>
+              {detail(t('Business Name', 'व्यवसाय का नाम'), selectedPost.companyId?.businessName)}
+              {detail(t('GST Number', 'जीएसटी नंबर'), selectedPost.companyId?.gstNumber)}
+              {detail(t('Business Category', 'व्यवसाय श्रेणी'), selectedPost.companyId?.category)}
+              {detail(t('Company Profile Status', 'कंपनी प्रोफ़ाइल स्थिति'), selectedPost.companyId?.status)}
+              {detail(t('Owner Name', 'मालिक का नाम'), selectedPost.ownerId?.name)}
+              {detail(t('Owner Email', 'मालिक का ईमेल'), selectedPost.ownerId?.email)}
+              {detail(t('Owner Phone', 'मालिक का फ़ोन'), selectedPost.ownerId?.phone)}
+              {detail(
+                t('Created', 'बनाया गया'),
+                selectedPost.createdAt ? new Date(selectedPost.createdAt).toLocaleString() : '—'
+              )}
+            </div>
+
+            {selectedPost.closingComment && (
+              <div style={{ backgroundColor: 'var(--bg-main)', padding: '12px', borderRadius: '10px', marginBottom: '16px', fontSize: '13px' }}>
+                <strong>{t('Closing Comment', 'बंद करने की टिप्पणी')}:</strong> {selectedPost.closingComment}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn btn-secondary" onClick={() => setSelectedPost(null)}>
                 {t('Close', 'बंद करें')}
               </button>
-              {selectedPost.status !== 'Approved' && (
-                <button 
-                  className="btn btn-primary" 
-                  onClick={() => {
-                    handleStatusChange(selectedPost.id, 'Approved');
-                    setSelectedPost(null);
-                  }}
-                  style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
-                >
-                  <CheckCircle2 size={16} />
-                  {t('Approve & Publish', 'स्वीकृत व प्रकाशित करें')}
-                </button>
-              )}
             </div>
           </div>
         </div>

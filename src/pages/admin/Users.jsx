@@ -18,6 +18,7 @@ const Users = ({ isHindi }) => {
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [usersError, setUsersError] = useState('');
   const [userSearchTerm, setUserSearchTerm] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('All');
   const [userStatusFilter, setUserStatusFilter] = useState('All');
   const [selectedUser, setSelectedUser] = useState(null);
 
@@ -41,6 +42,9 @@ const Users = ({ isHindi }) => {
           city: u.city || u.villageTown || u.state || 'India',
           date: new Date(u.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
           status: u.isBlocked ? 'Blocked' : (u.isVerified ? 'Active' : 'Pending'),
+          accountType: u.role === 'child'
+            ? 'child'
+            : (u.role === 'company' ? 'company' : 'user'),
           role: u.role === 'child'
             ? 'Child Account'
             : (u.role === 'company'
@@ -51,8 +55,8 @@ const Users = ({ isHindi }) => {
       } else {
         setUsersError(result.message || 'Unexpected response while loading users.');
       }
-    } catch (err) {
-      console.error('Error fetching users:', err);
+    } catch {
+      console.error('Users request failed.');
       setUsersList([]);
       setUsersError(err.message || 'Unable to load users. Please try again.');
     } finally {
@@ -80,51 +84,31 @@ const Users = ({ isHindi }) => {
           return u;
         }));
       }
-    } catch (err) {
-      console.error("Error toggling block:", err);
+    } catch {
+      console.error("User block status update failed.");
     }
   };
 
-    // Filter Search for Users
+  // Count users by account category and apply search/role/status filters
+  const roleCounts = usersList.reduce(
+    (acc, user) => {
+      acc.total += 1;
+      acc[user.accountType] += 1;
+      return acc;
+    },
+    { total: 0, child: 0, user: 0, company: 0 }
+  );
+
   const filteredUsers = usersList.filter(u => {
     const term = userSearchTerm.toLowerCase();
     const matchesSearch =
       (u.name && u.name.toLowerCase().includes(term)) ||
       (u.email && u.email.toLowerCase().includes(term)) ||
       (u.phone && u.phone.includes(term));
+    const matchesRole = userRoleFilter === 'All' || u.accountType === userRoleFilter;
     const matchesStatus = userStatusFilter === 'All' || u.status === userStatusFilter;
-    return matchesSearch && matchesStatus;
+    return matchesSearch && matchesRole && matchesStatus;
   });
-
-  // 👇 YAHAN PASTE KAREIN (Line 98 par, return se theek upar)
-  const handleExportCSV = () => {
-    if (!filteredUsers.length) return;
-
-    const headers = ['Name', 'Role', 'Email', 'Phone', 'City', 'Joined Date', 'Status'];
-    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-
-    const rows = filteredUsers.map((u) => [
-      u.name,
-      u.role,
-      u.email,
-      u.phone,
-      u.city,
-      u.date,
-      u.status,
-    ].map(escapeCsv).join(','));
-
-    const csvContent = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `users-export-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
 
   return (
     <div className="content">
@@ -142,14 +126,10 @@ const Users = ({ isHindi }) => {
             )}
           </p>
         </div>
-        <button
-  className="btn btn-primary"
-  onClick={handleExportCSV}
-  disabled={!filteredUsers.length}
->
-  <Download size={16} />
-  {t('Export CSV', 'CSV निर्यात करें')}
-</button>
+        <button className="btn btn-primary">
+          <Download size={16} />
+          {t('Export CSV', 'CSV निर्यात करें')}
+        </button>
       </div>
 
       {/* Filter and Search Bar */}
@@ -163,6 +143,50 @@ const Users = ({ isHindi }) => {
             onChange={(e) => setUserSearchTerm(e.target.value)}
             style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', fontSize: '14px', fontFamily: 'inherit' }}
           />
+        </div>
+
+        {/* Account Type Counts & Filter Pills (before Status) */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {[
+            { key: 'All', labelEn: 'All', labelHi: 'सभी', count: roleCounts.total },
+            { key: 'child', labelEn: 'Child', labelHi: 'चाइल्ड', count: roleCounts.child, color: '#8b5cf6' },
+            { key: 'user', labelEn: 'Simple User', labelHi: 'सामान्य उपयोगकर्ता', count: roleCounts.user, color: '#0ea5e9' },
+            { key: 'company', labelEn: 'Company', labelHi: 'कंपनी', count: roleCounts.company, color: '#10b981' }
+          ].map(item => {
+            const isActive = userRoleFilter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setUserRoleFilter(item.key === userRoleFilter ? 'All' : item.key)}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  border: isActive ? '1px solid transparent' : '1px solid var(--border)',
+                  background: isActive ? '#0f172a' : '#ffffff',
+                  color: isActive ? '#ffffff' : 'var(--text-main)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <span>{t(item.labelEn, item.labelHi)}</span>
+                <span style={{
+                  background: isActive ? 'rgba(255,255,255,0.2)' : '#f1f5f9',
+                  color: isActive ? '#ffffff' : (item.color || '#64748b'),
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  padding: '1px 6px',
+                  borderRadius: '6px'
+                }}>
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

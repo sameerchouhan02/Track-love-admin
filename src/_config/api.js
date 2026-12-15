@@ -5,7 +5,6 @@ import { handleResponse } from "./authService";
 // const BACKEND_URL = "https://loveable-backend-5qi0.onrender.com/api/v1";
 const BACKEND_URL = "https://api.tracklovedones.com/api/v1";
 // const BACKEND_URL = "http://localhost:3002/api/v1";
-
 /**
  * Configured Axios Instance
  */
@@ -60,7 +59,9 @@ apiClient.interceptors.response.use(
 
     const message =
       error.response?.data?.message || error.message || "Request failed";
-    console.error("API Response Error:", message);
+    console.error("API request failed.", {
+      statusCode: error.response?.status,
+    });
     return Promise.reject(new Error(message));
   }
 );
@@ -79,12 +80,17 @@ export const adminApi = {
     apiClient.patch(`/admin/user/${userId}/toggle-block`),
 
   // 3. Law & Legal Content
+  publishLawContent: (formData) =>
+    apiClient.post("/admin/law", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
   addLegalVideo: (data) => apiClient.post("/admin/law/video", data),
   uploadLegalPdf: (formData) =>
     apiClient.post("/admin/law/pdf", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     }),
   getLawContent: (params = {}) => apiClient.get("/law-content", { params }),
+  deleteLawContent: (id) => apiClient.delete(`/admin/law/${id}`),
 
   // 👇 Ye lines add karni hain:
   // 4. Admin Profile Management
@@ -99,8 +105,11 @@ export const adminApi = {
   getOpportunityReports: (params = {}) => apiClient.get("/admin/opportunity-reports", { params }),
   deleteReportedPost: (postType, id) => apiClient.delete(`/admin/posts/${postType}/${id}`),
 
+  getBusinessOpportunities: () => apiClient.get("/admin/business-opportunities"),
+
   getGrievances: () => apiClient.get("/admin/grievances"),
   updateGrievanceStatus: (id, data) => apiClient.patch(`/admin/grievance/${id}/status`, data),
+  getSubscriptionsAnalytics: (params = {}) => apiClient.get("/admin/subscriptions", { params }),
 
   // 6. DPDPA Audit Vault & Government Disclosure Requests
   getGovtRequests: (params = {}) => apiClient.get("/admin/govt-requests", { params }),
@@ -151,7 +160,7 @@ export const makeRequest = async (
     return handleResponse(response.data);
   } catch (error) {
     const message = error.message || "Request failed";
-    console.error("Request Error:", message);
+    console.error("API request failed.");
     throw new Error(message);
   }
 };
@@ -198,7 +207,7 @@ export const uploadFiles = async ({
     return res.data;
   } catch (err) {
     const message = err.message || "Upload failed";
-    console.error("Upload error:", message);
+    console.error("File upload request failed.");
     throw new Error(message);
   }
 };
