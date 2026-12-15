@@ -10,7 +10,7 @@ import Users from './pages/admin/Users';
 import BusinessProfiles from './pages/admin/BusinessProfiles';
 import BusinessPosts from './pages/admin/BusinessPosts';
 import JobPosts from './pages/admin/JobPosts';
-import ChatReports from './pages/admin/ChatReports';
+// import ChatReports from './pages/admin/ChatReports';
 import LawContent from './pages/admin/LawContent';
 import Subscriptions from './pages/admin/Subscriptions';
 import GovtRequests from './pages/admin/GovtRequests';
@@ -21,19 +21,19 @@ import AdminLogin from './pages/admin/AdminLogin';
 import OpportunityReports from './pages/admin/OpportunityReports';
 import GrievanceInbox from './pages/admin/GrievanceInbox';
 
-import { 
-  LayoutDashboard, 
-  Users as UsersIcon, 
+import {
+  LayoutDashboard,
+  Users as UsersIcon,
   Building2,
   Briefcase,
-  FileText, 
-  ShieldAlert, 
-  Scale, 
-  CreditCard, 
-  Landmark, 
-  MessageSquare, 
-  User, 
-  Settings 
+  FileText,
+  ShieldAlert,
+  Scale,
+  CreditCard,
+  Landmark,
+  MessageSquare,
+  User,
+  Settings
 } from 'lucide-react';
 import './index.css';
 
@@ -42,9 +42,9 @@ const navItems = [
   { icon: UsersIcon, hi: 'उपयोगकर्ता', en: 'Users', path: '/users' },
   { icon: Building2, hi: 'व्यापार प्रोफ़ाइल', en: 'Business Profiles', path: '/business-profiles' },
   { icon: Briefcase, hi: 'व्यावसायिक अवसर', en: 'Business Opportunities', path: '/business-posts' },
-  // { icon: FileText, hi: 'नौकरी पोस्ट', en: 'Job Posts', path: '/job-posts' },
-    { icon: ShieldAlert, hi: 'धोखाधड़ी रिपोर्ट', en: 'Fraud Reports', path: '/opportunity-reports' },
-  { icon: ShieldAlert, hi: 'चैट रिपोर्ट', en: 'Chat Reports', path: '/chat-reports' },
+  { icon: FileText, hi: 'नौकरी पोस्ट', en: 'Job Posts', path: '/job-posts' },
+  { icon: ShieldAlert, hi: 'धोखाधड़ी रिपोर्ट', en: 'Fraud Reports', path: '/opportunity-reports' },
+  // { icon: ShieldAlert, hi: 'चैट रिपोर्ट', en: 'Chat Reports', path: '/chat-reports' },
   { icon: Scale, hi: 'कानूनी सामग्री', en: 'Law Content', path: '/law-content' },
   { icon: CreditCard, hi: 'सदस्यताएँ', en: 'Subscriptions', path: '/subscriptions' },
   { icon: ShieldAlert, hi: 'शिकायत इनबॉक्स', en: 'Grievance Inbox', path: '/grievances' },
@@ -69,10 +69,10 @@ function AppContent() {
   });
   const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth > 768);
   const [isHindi, setIsHindi] = useState(false);
-  
+
   const location = useLocation();
   const navigate = useNavigate();
-  
+
   const activePath = location.pathname;
   const activeItem = navItems.find(item => item.path === activePath) || navItems[0];
 
@@ -84,7 +84,7 @@ function AppContent() {
         setIsSidebarOpen(true);
       }
     };
-    
+
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -136,15 +136,15 @@ function AppContent() {
   if (!isAuthenticated) {
     return (
       <Routes>
-        <Route 
-          path="*" 
+        <Route
+          path="*"
           element={
-            <AdminLogin 
-              onLogin={handleLogin} 
-              isHindi={isHindi} 
-              setIsHindi={setIsHindi} 
+            <AdminLogin
+              onLogin={handleLogin}
+              isHindi={isHindi}
+              setIsHindi={setIsHindi}
             />
-          } 
+          }
         />
       </Routes>
     );
@@ -152,26 +152,26 @@ function AppContent() {
 
   return (
     <div className="app">
-      <Sidebar 
+      <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-        isHindi={isHindi} 
+        isHindi={isHindi}
         navItems={navItems}
         activePath={activePath}
         onLogout={handleLogout}
         adminProfile={adminProfile}
       />
-      
+
       <div className="main-content-wrapper">
-        <Topbar 
+        <Topbar
           toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          isHindi={isHindi} 
-          setIsHindi={setIsHindi} 
+          isHindi={isHindi}
+          setIsHindi={setIsHindi}
           titleEn={activeItem.en}
           titleHi={activeItem.hi}
           adminProfile={adminProfile}
         />
-        
+
         <div className="main-content">
           <Routes>
             <Route path="/" element={<AdminDashboard isHindi={isHindi} />} />
@@ -182,7 +182,7 @@ function AppContent() {
             <Route path="/grievances" element={<GrievanceInbox isHindi={isHindi} />} />
 
             <Route path="/opportunity-reports" element={<OpportunityReports isHindi={isHindi} />} />
-            <Route path="/chat-reports" element={<ChatReports isHindi={isHindi} />} />
+            {/* <Route path="/chat-reports" element={<ChatReports isHindi={isHindi} />} /> */}
             <Route path="/law-content" element={<LawContent isHindi={isHindi} />} />
             <Route path="/subscriptions" element={<Subscriptions isHindi={isHindi} />} />
             <Route path="/govt-requests" element={<GovtRequests isHindi={isHindi} />} />
