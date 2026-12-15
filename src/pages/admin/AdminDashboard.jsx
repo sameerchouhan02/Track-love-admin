@@ -187,6 +187,32 @@ const AdminDashboard = ({ isHindi }) => {
     fetchStats();
   }, []);
 
+    const handleDownloadMetrics = () => {
+    const rows = [
+      ['Metric', 'Value', 'Trend / Status'],
+      ['Total Users', totalUsers !== null ? totalUsers : 0, '+12.4% this month'],
+      ['Active Subscriptions', 3892, '+5.1% this month'],
+      ['Pending Approvals', 42, 'Action needed'],
+      ['Reported Chats', 7, 'Urgent review'],
+      ['GPS Location Stream Server', 'Operational', '98%'],
+      ['Push Notification Dispatcher', 'Optimal', '92%'],
+      ['Platform Uptime', '99.98% Up', 'Live System Active'],
+      ['Exported At', new Date().toLocaleString('en-IN'), ''],
+    ];
+
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvContent = rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `dashboard-metrics-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="content">
       {/* Welcome Banner */}
@@ -233,7 +259,11 @@ const AdminDashboard = ({ isHindi }) => {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="btn btn-primary" style={{ padding: '10px 18px', fontSize: '13.5px' }}>
+                    <button
+            className="btn btn-primary"
+            style={{ padding: '10px 18px', fontSize: '13.5px' }}
+            onClick={handleDownloadMetrics}
+          >
             {t('Download Metrics', 'मेट्रिक्स डाउनलोड')}
           </button>
         </div>
