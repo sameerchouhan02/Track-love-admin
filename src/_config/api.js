@@ -3,8 +3,8 @@ import axios from "axios";
 import { handleResponse } from "./authService";
 
 // const BACKEND_URL = "https://loveable-backend-5qi0.onrender.com/api/v1";
-const BACKEND_URL = "https://api.tracklovedones.com/api/v1";
-//const BACKEND_URL = "http://localhost:3002/api/v1";
+// const BACKEND_URL = "https://api.tracklovedones.com/api/v1";
+// const BACKEND_URL = "http://localhost:3002/api/v1";
 
 /**
  * Configured Axios Instance
@@ -101,6 +101,21 @@ export const adminApi = {
 
   getGrievances: () => apiClient.get("/admin/grievances"),
   updateGrievanceStatus: (id, data) => apiClient.patch(`/admin/grievance/${id}/status`, data),
+
+  // 6. DPDPA Audit Vault & Government Disclosure Requests
+  getGovtRequests: (params = {}) => apiClient.get("/admin/govt-requests", { params }),
+  createGovtRequest: (formData) =>
+    apiClient.post("/admin/govt-requests", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+  getGovtRequestAuditLogs: (id) => apiClient.get(`/admin/govt-requests/${id}/audit-logs`),
+  updateGovtRequestStatus: (id, status) =>
+    apiClient.patch(`/admin/govt-requests/${id}/status`, { status }),
+  downloadGovtRequestDossier: (id) =>
+    apiClient.get(`/admin/govt-requests/${id}/dossier`, { responseType: "blob" }),
+  getDpdpaAuditLogs: (params = {}) => apiClient.get("/admin/dpdpa-audit-logs", { params }),
+  verifyDpdpaAuditChain: () => apiClient.get("/admin/dpdpa-audit-logs/verify-chain"),
+  getDpdpaDeadLetterLogs: () => apiClient.get("/admin/dpdpa-audit-logs/dead-letter"),
 };
 
 

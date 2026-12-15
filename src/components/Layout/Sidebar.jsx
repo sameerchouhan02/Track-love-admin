@@ -161,7 +161,7 @@ const Sidebar = ({ isOpen, isHindi, navItems, activePath, onClose, onLogout, adm
               {t('Are you sure you want to end your current session?', 'क्या आप वाकई अपना वर्तमान सत्र समाप्त करना चाहते हैं?')}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button 
+              <button
                 className="btn btn-secondary btn-sm"
                 onClick={() => setShowLogoutModal(false)}
               >
